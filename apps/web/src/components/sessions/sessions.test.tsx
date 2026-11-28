@@ -2,7 +2,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { LiveQuestion, SessionResults, SessionSummary } from "@moddeck/shared";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/client";
-import { deleteSession, getSessionResults, listSessions } from "@/lib/api/sessions";
+import { deleteSession, exportSession, getSessionResults, listSessions } from "@/lib/api/sessions";
+import { saveFile } from "@/lib/save-file";
 import { renderWithIntl } from "@/test/render";
 import { SessionList } from "./SessionList";
 import { SessionResultsView } from "./SessionResultsView";
@@ -14,11 +15,13 @@ jest.mock("next/navigation", () => ({
   useRouter: () => mockRouter,
 }));
 jest.mock("@/lib/api/sessions");
+jest.mock("@/lib/save-file");
 
 const api = {
   list: jest.mocked(listSessions),
   results: jest.mocked(getSessionResults),
   remove: jest.mocked(deleteSession),
+  export: jest.mocked(exportSession),
 };
 
 function summary(overrides: Partial<SessionSummary> = {}): SessionSummary {
@@ -298,5 +301,30 @@ describe("SessionResultsView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete session" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/sessions"));
     expect(api.remove).toHaveBeenCalledWith("s1");
+  });
+
+  it("downloads the export in the host's language", async () => {
+    api.results.mockResolvedValue(results);
+    const blob = new Blob(["zip"]);
+    api.export.mockResolvedValue({ blob, filename: "ModDeck INT365 2026-11-20.zip" });
+    renderWithIntl(withToast(<SessionResultsView sessionId="s1" />), "th");
+
+    fireEvent.click(await screen.findByRole("button", { name: "ส่งออก CSV" }));
+    await waitFor(() =>
+      expect(saveFile).toHaveBeenCalledWith(blob, "ModDeck INT365 2026-11-20.zip"),
+    );
+    expect(api.export).toHaveBeenCalledWith("s1", "th");
+    expect(screen.getByRole("button", { name: "ส่งออก CSV" })).toBeEnabled();
+  });
+
+  it("says when the export fails and keeps the page", async () => {
+    api.results.mockResolvedValue(results);
+    api.export.mockRejectedValue(new ApiError(500, "INTERNAL", "boom"));
+    renderWithIntl(withToast(<SessionResultsView sessionId="s1" />), "en");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Export CSV" }));
+    expect(await screen.findByText("Could not export. Please try again.")).toBeInTheDocument();
+    expect(saveFile).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Which binding is one-way?" })).toBeInTheDocument();
   });
 });

@@ -75,7 +75,7 @@ describe("JoinFlow", () => {
     expect(screen.getByText("กำลังสด · ผู้เข้าร่วม 87 คน")).toBeVisible();
     expect(screen.getByRole("button", { name: "เข้าสู่ระบบด้วยบัญชี KMUTT" })).toBeVisible();
     expect(screen.getByRole("button", { name: "เข้าร่วมแบบ Guest (ตั้งชื่อเล่น)" })).toBeVisible();
-    expect(screen.getByText(/คำตอบ Poll จะบันทึกพร้อมรหัสนักศึกษา/)).toBeVisible();
+    expect(screen.getByText(/คำตอบ Poll และ Word Cloud จะบันทึกพร้อมรหัสนักศึกษา/)).toBeVisible();
   });
 
   it("joins as a guest after checking the nickname rules", async () => {
