@@ -119,14 +119,26 @@ export class PollFlusherService implements OnModuleInit, OnModuleDestroy {
         select: { sessionId: true },
         distinct: ["sessionId"],
       });
-      let pendingEntries = 0;
-      this.metrics.flushLag.set(0);
+      const lengths = await Promise.all(
+        live.map(({ sessionId }) =>
+          this.redis
+            .pipeline()
+            .xlen(flushStreamKey(sessionId))
+            .xlen(wordFlushStreamKey(sessionId))
+            .exec(),
+        ),
+      );
+      const pendingEntries = lengths.reduce((total, results) => {
+        if (!results) throw new Error("Redis pipeline returned no results for flush lag");
+        return total + results.reduce((sessionTotal, [err, value]) => {
+          if (err) throw err;
+          return sessionTotal + Number(value);
+        }, 0);
+      }, 0);
+      this.metrics.flushLag.set(pendingEntries);
       for (const { sessionId } of live) {
-        pendingEntries += await this.redis.xlen(flushStreamKey(sessionId));
-        pendingEntries += await this.redis.xlen(wordFlushStreamKey(sessionId));
         await this.flush(sessionId, false);
       }
-      this.metrics.flushLag.set(pendingEntries);
       this.retryDelayMs = FLUSH_INTERVAL_MS;
       this.retryAfter = 0;
     } catch (err) {
