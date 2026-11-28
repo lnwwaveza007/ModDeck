@@ -66,7 +66,7 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=7d
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:909"
     volumes:
       - ./deploy/staging/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./deploy/staging/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
@@ -81,7 +81,7 @@ services:
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/realtime-dashboard.json
     ports:
-      - "3001:3000"
+      - "127.0.0.1:3001:3000"
     volumes:
       - ./deploy/staging/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./deploy/staging/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
