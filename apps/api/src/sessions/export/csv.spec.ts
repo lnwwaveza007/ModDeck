@@ -1,4 +1,4 @@
-import { contentDisposition } from "./content-disposition";
+import { contentDisposition, fileSafe } from "./content-disposition";
 import { csvCell, csvTime, toCsv } from "./csv";
 
 describe("csvCell", () => {
@@ -45,5 +45,19 @@ describe("contentDisposition", () => {
       `attachment; filename="ModDeck _ 1 (x).zip"; ` +
         `filename*=UTF-8''ModDeck%20${encodeURIComponent("บทที่")}%201%20%28x%29.zip`,
     );
+  });
+});
+
+describe("fileSafe", () => {
+  it("drops characters Windows refuses in a file name", () => {
+    expect(fileSafe('W03: a/b\\c*?"<>|  บทที่ 1')).toBe("W03 a b c บทที่ 1");
+    expect(fileSafe(" :/ ")).toBe("session");
+  });
+
+  it("never cuts an emoji in half, so the header can be encoded", () => {
+    const title = `${"x".repeat(79)}🎉 and more`;
+    const name = fileSafe(title);
+    expect(name).toBe(`${"x".repeat(79)}🎉`);
+    expect(() => contentDisposition(`${name}.zip`)).not.toThrow();
   });
 });

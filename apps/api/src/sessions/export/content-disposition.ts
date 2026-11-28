@@ -11,3 +11,16 @@ export function contentDisposition(filename: string): string {
   );
   return `attachment; filename="${ascii}"; filename*=UTF-8''${utf8}`;
 }
+
+/**
+ * A deck title as part of a file name: no characters Windows refuses, at most 80 characters.
+ * The cut counts code points, never UTF-16 units: half an emoji would make encodeURIComponent
+ * above throw.
+ */
+export function fileSafe(title: string): string {
+  const clean = title
+    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return Array.from(clean).slice(0, 80).join("").trim() || "session";
+}

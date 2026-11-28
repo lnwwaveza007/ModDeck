@@ -3,6 +3,7 @@ import { strToU8, zipSync } from "fflate";
 import { questionSelect, questionView } from "../../participants/question-view";
 import { PrismaService } from "../../prisma/prisma.service";
 import { HistoryService } from "../history.service";
+import { fileSafe } from "./content-disposition";
 import { csvTime, toCsv, type Cell } from "./csv";
 import { LABELS, type ExportLang } from "./labels";
 
@@ -174,15 +175,4 @@ interface Vote {
   options: { label: string; position: number }[];
   answeredAt: Date;
   afterReopen: boolean;
-}
-
-/** A deck title as part of a file name: no characters Windows refuses, not too long. */
-function fileSafe(title: string): string {
-  const clean = title
-    .replace(/[\\/:*?"<>|\p{Cc}]+/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 80)
-    .trim();
-  return clean || "session";
 }
