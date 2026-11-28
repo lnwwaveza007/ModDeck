@@ -22,7 +22,7 @@ Read this part first. The rest of the doc gives the details, and long tables are
 2. The host runs everything from one screen. With one display, keyboard shortcuts and an `O` overlay.
 3. Activities start when the host presses Start. Auto-start is optional.
 4. Anonymous questions never show a name: not to the host, not to classmates, not in the export.
-5. Poll answers of KMUTT-login users are exported with their student ID. The join screen says so.
+5. Poll and Word Cloud answers of KMUTT-login users are exported with their student ID. The join screen says so.
 6. A vote counts when the phone shows "Answer sent". Offline, buttons are disabled and typed text is kept.
 7. After an activity starts, only wording can change. Activities cannot be deleted during a live session.
 8. End session: hold for 2 s, then 60 s to undo.
@@ -153,7 +153,7 @@ Students must be able to read these rules on their phone. Both reviews found tha
 
 Where the student sees this:
 
-- **Join screen:** one line under the identity buttons: "Poll answers are saved with your student ID if you log in with KMUTT. Questions marked Anonymous never show your name."
+- **Join screen:** one line under the identity buttons: "Poll and Word Cloud answers are saved with your student ID if you log in with KMUTT. Questions marked Anonymous never show your name."
 - **Ask form:** always shows "You will appear as: Anonymous" or "You will appear as: <name>". The anonymous toggle is the first control, default on. Switching it off asks no confirm, but the line above the send button changes colour and wording, so a slip is easy to see.
 - **Guests:** a guest who wants no link to a student ID just joins as a guest. The host sees "Guest" in the export. Hosts who need scores turn on "Require KMUTT login" (it is remembered per deck, Q17).
 
@@ -405,7 +405,7 @@ flowchart TD
 | Answers received | Presenter control shows "N answered of M online" for the live activity. This is the number the server has saved, so the host can trust it.                                                                      |
 | Pre-flight    | Before "Start session" the editor checks: PDF import finished, every activity complete. The host can open the lobby and wait; the lobby shows the join count.                                                  |
 | View results  | Read-only. One section per activity: counts and chart for polls, word list with counts for Word Cloud. Q&A list with upvotes and answered mark. Participant list.                                                |
-| Export        | One ZIP per session (Q8): `responses.csv` (participant, login type SSO or guest, student ID for SSO users, activity title, slide number, answer, time, "after reopen" flag) and `questions.csv` (question, author or "Anonymous", upvotes, answered, hidden, duplicate-of, time). The export can be downloaded during a live session too; it then holds the data saved so far. Late joiners and absent students have no row for an activity (a "no response" row is not written). UTF-8 with BOM so Excel shows Thai. |
+| Export        | One ZIP per ended session (Q8), from the Export button on Session results. Headers follow the host's interface language (Thai or English). `polls.csv`: one row per participant per poll (slide number, question, name, login KMUTT or Guest, student ID for KMUTT users, answer with multiple choices joined by "; ", time, "after reopen" flag, status). `wordcloud.csv`: one row per word sent (slide number, question, name, login, student ID for KMUTT users, word, time, status). `questions.csv`: deleted questions left out (question, author or "Anonymous", upvotes, status open, pinned, answered or hidden, time); it has no participant column, so an anonymous question cannot be matched to the other files. Status is "Counted", "Removed, not counted" (removed participant, 2.5) or, for a word, "Hidden, not counted": the "Counted" rows give the numbers the room saw. A live session cannot be exported (it still counts in memory): end it first. Late joiners and absent students have no row for an activity (a "no response" row is not written). UTF-8 with BOM and CRLF so Excel shows Thai; a cell starting with `=`, `+`, `-`, `@`, tab or carriage return gets a leading `'` so no spreadsheet runs it as a formula. Times are Thai time. |
 
 </details>
 
@@ -521,7 +521,7 @@ flowchart LR
 
 - **Student:** lands on the slide the host is showing now. Past activities are not shown in R1.
 - **Host:** participant count goes up. No alert.
-- **Data:** late joiners have no answer for past activities. The export shows "no response".
+- **Data:** late joiners have no answer for past activities. The export has no row for them there (7.1).
 
 ### 6.2 Disconnect and rejoin
 
@@ -713,7 +713,7 @@ Decided by the team on 2026-10-09. The flows above already follow these decision
 | Q5  | Should students see slide content on their phone?                                   | No. The phone shows only activities. On content slides it shows "Look at the screen".                                 |
 | Q6  | Max PDF size and page count?                                                        | 50 MB, 150 pages.                                                                                                     |
 | Q7  | Code and math inside Q&A questions?                                                 | Yes, in R1. Same renderer as activities, with a preview before sending.                                               |
-| Q8  | CSV format?                                                                         | ZIP with `responses.csv` and `questions.csv`, UTF-8 with BOM.                                                         |
+| Q8  | CSV format?                                                                         | ZIP with `polls.csv`, `wordcloud.csv` and `questions.csv`, UTF-8 with BOM.                                            |
 | Q9  | Live cheering emojis in R1?                                                         | Yes, in R1 (F11), but off by default (Q14).                                                                           |
 | Q10 | Grace periods for offline student and missing host?                                 | Student offline after 30 s. Session ends after 30 min without host. MD-13 checks these numbers.                       |
 | Q11 | How long does "This session has ended" show for an old PIN?                         | 24 h, then the PIN can be reused.                                                                                     |
@@ -732,7 +732,7 @@ Most likely to change after user feedback: Q14 (reactions default), Q16 (hold 2 
 | Q15 | Fix a typo in a started activity? Reopen rules?                   | Wording only after start. Cannot add or remove options. Reopened activities flag later answers "after reopen" in the export (7.1).                       |
 | Q16 | Protect against an accidental End session?                        | Hold the button for 2 s, then a 60 s Undo that reopens the session with the same PIN (4.2, 7.3).                                                        |
 | Q17 | TA co-host and per-deck "Require KMUTT login"?                    | One co-host per session: Q&A moderation and take-over only. "Require KMUTT login" is remembered per deck (2.5, 2.3).                                   |
-| Q18 | Anonymity versus scores by student ID?                            | Anonymous questions never show a name. Poll answers are exported with the student ID of SSO users, and the join screen says so (2.4).                  |
+| Q18 | Anonymity versus scores by student ID?                            | Anonymous questions never show a name. Poll and Word Cloud answers are exported with the student ID of SSO users, and the join screen says so (2.4).   |
 | Q19 | Host with one display (mirror mode)?                              | Keyboard shortcuts plus a presenter overlay (`O`, changed from `Tab` on 2026-10-12) with next slide, "N answered of M online", Q&A count. Overlay and Q&A panel are visible on the projector in mirror mode; accepted for R1 (2.2). |
 | Q20 | Retry queue for answers sent while offline?                       | Not in R1. Typed text is kept and "Answer sent" confirms every vote. MD-13 decides if a queue is worth it (6.2).                                       |
 | Q21 | Find an anonymous author? Rename or remove people?                | No name lookup in the app. Moderators can "Remove sender" without seeing the name. Host can rename a guest (to a name the host types) or remove any participant (2.5).                    |
