@@ -74,16 +74,25 @@ export class HistoryService {
     return rows.map(toSummary);
   }
 
-  async results(ownerId: string, sessionId: string): Promise<SessionResults> {
+  /**
+   * The host's ended session, with every answer in PostgreSQL: results and the export read after
+   * this. 404 when it is not the host's, 409 SESSION_LIVE while it is open (it still counts in
+   * Redis).
+   */
+  async ended(ownerId: string, sessionId: string) {
     const session = await this.owned(ownerId, sessionId);
-    // An open session still counts in Redis: its results page comes once it has ended.
     if (session.status !== "ended") throw sessionLive();
     // The end marks the session ended before its final flush is done, and another host window
     // follows the end at once. Flushing here waits for that flush (one flusher per session) and
-    // writes anything still in Redis, so the read below is complete. Repeats insert nothing.
+    // writes anything still in Redis, so the read after it is complete. Repeats insert nothing.
     await this.flusher.finalFlush(sessionId).catch((err: unknown) => {
       this.logger.warn(`Flush before results failed for session ${sessionId}: ${String(err)}`);
     });
+    return session;
+  }
+
+  async results(ownerId: string, sessionId: string): Promise<SessionResults> {
+    const session = await this.ended(ownerId, sessionId);
 
     const [slides, runs, questions, reactionRows] = await Promise.all([
       this.prisma.slide.findMany({

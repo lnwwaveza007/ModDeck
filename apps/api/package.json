@@ -26,6 +26,7 @@
     "@prisma/client": "^7",
     "@socket.io/redis-adapter": "^8.3.0",
     "dotenv": "^18.0.8",
+    "fflate": "^0.8.3",
     "ioredis": "^5.11.1",
     "jose": "^5.10.0",
     "multer": "^2.4.0",
