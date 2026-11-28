@@ -130,10 +130,13 @@ export class PollFlusherService implements OnModuleInit, OnModuleDestroy {
       );
       const pendingEntries = lengths.reduce((total, results) => {
         if (!results) throw new Error("Redis pipeline returned no results for flush lag");
-        return total + results.reduce((sessionTotal, [err, value]) => {
-          if (err) throw err;
-          return sessionTotal + Number(value);
-        }, 0);
+        return (
+          total +
+          results.reduce((sessionTotal, [err, value]) => {
+            if (err) throw err;
+            return sessionTotal + Number(value);
+          }, 0)
+        );
       }, 0);
       this.metrics.flushLag.set(pendingEntries);
       for (const { sessionId } of live) {

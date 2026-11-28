@@ -1,10 +1,7 @@
 {
   "uid": "md8-ws-load",
   "title": "MD-8 WebSocket load test",
-  "tags": [
-    "moddeck",
-    "md-8"
-  ],
+  "tags": ["moddeck", "md-8"],
   "timezone": "browser",
   "refresh": "5s",
   "time": {
