@@ -166,6 +166,7 @@ export function ElementContent({
             textAlign: element.align,
             fontWeight: element.bold ? 700 : 400,
             ...textEffectStyle(element),
+            ...(element.color ? { color: element.color } : {}),
             lineHeight: 1.4,
           }}
         >

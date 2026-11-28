@@ -60,6 +60,9 @@ export const SLIDE_IMAGE_REF_PATTERN =
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
+/** 6-digit hex color such as "#e11d48" for custom text color. */
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
 // Geometry. The stage is 16:9. x and w are percent of the stage width, y and h percent of the
 // stage height. Font sizes are percent of the stage width (CSS `cqw`), so a slide looks the
 // same at any size: a thumbnail is a scaled copy of the projector.
@@ -78,6 +81,8 @@ export const textElementSchema = z.object({
   italic: z.boolean().optional(),
   underline: z.boolean().optional(),
   strike: z.boolean().optional(),
+  // Optional hex text color. Missing uses the slide's default foreground color.
+  color: z.string().regex(HEX_COLOR_PATTERN).optional(),
   align: z.enum(TEXT_ALIGNS),
 });
 

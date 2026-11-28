@@ -14,6 +14,11 @@
     "decks": "My decks",
     "sessions": "Session history"
   },
+  "auth": {
+    "logout": "Log out",
+    "loggingOut": "Logging out…",
+    "logoutRetry": "Try again"
+  },
   "impersonate": {
     "open": "Impersonate",
     "title": "Impersonate a user",
@@ -298,7 +303,14 @@
     },
     "create": {
       "title": "New deck",
-      "submit": "Create deck"
+      "submit": "Create deck",
+      "creating": "Creating deck…",
+      "pdfLabel": "Import PDF slides (optional)",
+      "pdfButton": "Choose PDF file",
+      "pdfHint": "Each page becomes an image slide. Up to {size} MB.",
+      "pdfRemove": "Remove PDF",
+      "uploading": "Uploading PDF ({percent}%)…",
+      "checking": "Checking PDF…"
     },
     "renameDialog": {
       "title": "Rename deck",
@@ -517,6 +529,11 @@
       "underline": "Underline",
       "strikethrough": "Strikethrough",
       "effects": "Text effects",
+      "color": "Text color",
+      "colorCustom": "Custom text color",
+      "colorHex": "Hex color code",
+      "colorReset": "Reset",
+      "colorPreset": "Color {hex}",
       "textAlign": "Text alignment",
       "align": {
         "left": "Left",
@@ -563,8 +580,32 @@
     "toasts": {
       "added": "Slide added",
       "duplicated": "Slide duplicated",
+      "duplicatedMany": "{count} slides duplicated",
       "deleted": "Slide deleted",
+      "deletedMany": "{count} slides deleted",
+      "copied": "Slide copied",
+      "copiedMany": "{count} slides copied",
+      "pasted": "Slide pasted",
+      "pastedMany": "{count} slides pasted",
       "undo": "Undo"
+    },
+    "contextMenu": {
+      "label": "Slide actions",
+      "selectedCount": "{count} slides selected",
+      "copy": "Copy",
+      "paste": "Paste",
+      "duplicate": "Duplicate",
+      "duplicateMany": "Duplicate {count} slides",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "insertAfter": "New blank slide after",
+      "selectAll": "Select all slides",
+      "remove": "Remove",
+      "removeMany": "Remove {count} slides"
+    },
+    "selection": {
+      "count": "{count} selected",
+      "clear": "Clear selection"
     },
     "session": {
       "start": "Start session",
@@ -577,6 +618,7 @@
       "imageSize": "This image is larger than {size} MB.",
       "generic": "Could not complete that. The editor reloaded.",
       "DECK_INCOMPLETE": "Finish every activity before starting the session.",
+      "DECK_FULL": "A deck holds at most {max} slides.",
       "IMPORT_RUNNING": "The PDF import is still running. Try again when it finishes.",
       "ACTIVITY_HAS_RESULTS": "This activity has results from a past session. Delete that session in Session history first."
     },

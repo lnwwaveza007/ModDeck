@@ -1145,6 +1145,43 @@ describe("DeckEditor: text effects", () => {
     await flush();
     expect(find(lastSaved(), T1)).toMatchObject({ italic: true });
   });
+
+  it("lets the host pick a preset, custom color picker, or hex color on text and reset it", async () => {
+    await renderEditor();
+    drag(frame(T1), 0, 0);
+    const text = frame(T1).firstElementChild as HTMLElement;
+
+    // Pick a preset swatch.
+    const blueSwatch = within(panel()).getByRole("button", { name: "Color #2563eb" });
+    fireEvent.click(blueSwatch);
+    expect(blueSwatch).toHaveAttribute("aria-pressed", "true");
+    expect(text).toHaveStyle({ color: "rgb(37, 99, 235)" });
+    await flush();
+    expect(find(lastSaved(), T1)).toMatchObject({ color: "#2563eb" });
+
+    // Pick a custom color from the native color input.
+    fireEvent.change(within(panel()).getByLabelText("Custom text color"), {
+      target: { value: "#0ea5e9" },
+    });
+    expect(text).toHaveStyle({ color: "rgb(14, 165, 233)" });
+    expect(within(panel()).getByRole("textbox", { name: "Hex color code" })).toHaveValue("#0ea5e9");
+    await flush();
+    expect(find(lastSaved(), T1)).toMatchObject({ color: "#0ea5e9" });
+
+    // Type a custom hex color directly.
+    fireEvent.change(within(panel()).getByRole("textbox", { name: "Hex color code" }), {
+      target: { value: "#FF00AA" },
+    });
+    expect(text).toHaveStyle({ color: "rgb(255, 0, 170)" });
+    await flush();
+    expect(find(lastSaved(), T1)).toMatchObject({ color: "#ff00aa" });
+
+    // Reset restores the default color.
+    fireEvent.click(within(panel()).getByRole("button", { name: "Reset" }));
+    expect(text.style.color).toBe("");
+    await flush();
+    expect(find(lastSaved(), T1)).not.toHaveProperty("color", "#ff00aa");
+  });
 });
 
 describe("DeckEditor: selecting a group", () => {
@@ -1327,5 +1364,183 @@ describe("DeckEditor: selecting a group", () => {
     expect(within(panel()).getByRole("button", { name: "Duplicate" })).toBeDisabled();
     fireEvent.keyDown(canvas(), { key: "d", ctrlKey: true });
     expect(canvas().querySelectorAll("[data-element-id]")).toHaveLength(29);
+  });
+});
+
+describe("DeckEditor: slide explorer context menu, bulk selection, and copy/paste", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+  });
+
+  it("opens a right-click context menu on a slide to duplicate or remove it", async () => {
+    await renderEditor();
+    api.duplicate.mockResolvedValue({ ...empty, id: "s2b", position: 2 });
+
+    fireEvent.contextMenu(slideButton(2), { clientX: 80, clientY: 160 });
+    const menu = screen.getByRole("menu", { name: "Slide actions" });
+    expect(within(menu).getByRole("menuitem", { name: /Duplicate/ })).toBeInTheDocument();
+    expect(within(menu).getByRole("menuitem", { name: /Remove/ })).toBeInTheDocument();
+
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Duplicate/ }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Slide \d,/ })).toHaveLength(4),
+    );
+    expect(api.duplicate).toHaveBeenCalledWith("d1", "s2");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+    // Right-click again to remove the newly duplicated slide.
+    api.remove.mockResolvedValue(undefined);
+    fireEvent.contextMenu(slideButton(3), { clientX: 80, clientY: 200 });
+    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: /Remove/ }));
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Slide \d,/ })).toHaveLength(3),
+    );
+    expect(api.remove).toHaveBeenCalledWith("d1", "s2b");
+  });
+
+  it("supports Ctrl/Shift multi-select and bulk remove via right-click with single undo", async () => {
+    await renderEditor();
+    api.remove.mockResolvedValue(undefined);
+    api.create
+      .mockResolvedValueOnce(slide("s1-restored", 0, first.elements))
+      .mockResolvedValueOnce(slide("s2-restored", 1, []));
+
+    fireEvent.click(slideButton(1));
+    fireEvent.click(slideButton(2), { ctrlKey: true });
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+
+    // Right-clicking a slide inside the bulk selection keeps all selected slides.
+    fireEvent.contextMenu(slideButton(2), { clientX: 80, clientY: 140 });
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByText("2 slides selected")).toBeInTheDocument();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Remove 2 slides" }));
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Slide \d,/ })).toHaveLength(1),
+    );
+    expect(api.remove).toHaveBeenCalledWith("d1", "s1");
+    expect(api.remove).toHaveBeenCalledWith("d1", "s2");
+    expect(await screen.findByText("2 slides deleted")).toBeInTheDocument();
+
+    // One Undo restores both slides in their original positions.
+    fireEvent.click(toastUndo());
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Slide \d,/ })).toHaveLength(3),
+    );
+  });
+
+  it("supports bulk duplicate via Shift-click and right-click menu", async () => {
+    await renderEditor();
+    api.duplicate
+      .mockResolvedValueOnce({ ...first, id: "s1-copy", position: 1 })
+      .mockResolvedValueOnce({ ...empty, id: "s2-copy", position: 3 });
+    api.reorder.mockResolvedValue([]);
+
+    fireEvent.click(slideButton(1));
+    fireEvent.click(slideButton(2), { shiftKey: true });
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+
+    fireEvent.contextMenu(slideButton(1), { clientX: 60, clientY: 100 });
+    fireEvent.click(
+      within(screen.getByRole("menu")).getByRole("menuitem", { name: "Duplicate 2 slides" }),
+    );
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Slide \d,/ })).toHaveLength(5),
+    );
+    expect(api.reorder).toHaveBeenCalledWith("d1", ["s1", "s2", "s1-copy", "s2-copy", "s3"]);
+    expect(await screen.findByText("2 slides duplicated")).toBeInTheDocument();
+  });
+
+  it("selects multiple slides via mouse-cover marquee drag in the slide explorer", async () => {
+    await renderEditor();
+    const explorer = document.querySelector<HTMLElement>("[data-slide-explorer]")!;
+    const items = [...explorer.querySelectorAll<HTMLElement>("[data-slide-item]")];
+    // Position the three slide rows vertically at y = 0..80, 100..180, 200..280.
+    // Assign per-element rects directly so they do not overwrite the prototype spy from beforeEach.
+    items.forEach((item, index) => {
+      item.getBoundingClientRect = () => ({
+        x: 20,
+        y: index * 100,
+        left: 20,
+        top: index * 100,
+        right: 160,
+        bottom: index * 100 + 80,
+        width: 140,
+        height: 80,
+        toJSON() {},
+      });
+    });
+
+    fireEvent.pointerDown(explorer, { clientX: 5, clientY: 10, button: 0, pointerId: 1 });
+    fireEvent.pointerMove(window, { clientX: 150, clientY: 150, pointerId: 1 });
+    expect(explorer.querySelector("[data-slide-marquee]")).toBeInTheDocument();
+    expect(screen.getByText("2 selected")).toBeInTheDocument();
+
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(explorer.querySelector("[data-slide-marquee]")).not.toBeInTheDocument();
+    expect(slideButton(1)).toHaveAttribute("data-selected", "true");
+    expect(slideButton(2)).toHaveAttribute("data-selected", "true");
+    expect(slideButton(3)).not.toHaveAttribute("data-selected");
+  });
+
+  it("copies selected slide(s) with Ctrl+C and pastes after the next selected slide with Ctrl+V", async () => {
+    await renderEditor();
+    api.create.mockResolvedValueOnce(slide("pasted-1", 3, first.elements));
+
+    // Select slide 1 and press Ctrl+C.
+    fireEvent.click(slideButton(1));
+    fireEvent.keyDown(slideButton(1), { key: "c", ctrlKey: true });
+    expect(await screen.findByText("Slide copied")).toBeInTheDocument();
+
+    // Select slide 3 and press Ctrl+V: pastes right after slide 3 (position 3).
+    fireEvent.click(slideButton(3));
+    fireEvent.keyDown(slideButton(3), { key: "v", ctrlKey: true });
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Slide \d,/ })).toHaveLength(4),
+    );
+    expect(api.create).toHaveBeenCalledWith("d1", {
+      kind: "content",
+      position: 3,
+      elements: expect.arrayContaining([
+        expect.objectContaining({ type: "text", text: "# Routing" }),
+      ]),
+    });
+    // Pasted elements receive fresh IDs so they never collide with the original slide.
+    const sentElements = api.create.mock.calls[0][1].elements!;
+    expect(sentElements[0].id).not.toBe(T1);
+    expect(slideButton(4)).toHaveAttribute("aria-current", "true");
+    expect(await screen.findByText("Slide pasted")).toBeInTheDocument();
+  });
+
+  it("copies multiple slides with Ctrl+C and pastes them in order after the next selected slide", async () => {
+    await renderEditor();
+    api.create
+      .mockResolvedValueOnce(slide("paste-a", 3, first.elements))
+      .mockResolvedValueOnce(slide("paste-b", 4, []));
+
+    fireEvent.click(slideButton(1));
+    fireEvent.click(slideButton(2), { shiftKey: true });
+    fireEvent.keyDown(slideButton(2), { key: "c", ctrlKey: true });
+    expect(await screen.findByText("2 slides copied")).toBeInTheDocument();
+
+    fireEvent.click(slideButton(3));
+    fireEvent.keyDown(slideButton(3), { key: "v", ctrlKey: true });
+
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Slide \d,/ })).toHaveLength(5),
+    );
+    expect(api.create).toHaveBeenNthCalledWith(1, "d1", expect.objectContaining({ position: 3 }));
+    expect(api.create).toHaveBeenNthCalledWith(2, "d1", expect.objectContaining({ position: 4 }));
+    expect(await screen.findByText("2 slides pasted")).toBeInTheDocument();
+  });
+
+  it("does not intercept Ctrl+C or Ctrl+V inside a text input", async () => {
+    await renderEditor();
+    drag(frame(T1), 0, 0);
+    const field = within(panel()).getByRole("textbox", { name: "Text" });
+    fireEvent.keyDown(field, { key: "c", ctrlKey: true });
+    expect(screen.queryByText("Slide copied")).not.toBeInTheDocument();
   });
 });

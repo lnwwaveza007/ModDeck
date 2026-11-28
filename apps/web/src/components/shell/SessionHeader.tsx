@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ImpersonateControl } from "./ImpersonateControl";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { LogoMark } from "./Logo";
+import { LogoutButton } from "./LogoutButton";
 
 /**
  * Compact header for the full-screen host tools (MD-15 H02 editor, H05 presenter, H11 co-host):
@@ -51,6 +52,7 @@ export function SessionHeader({
       {children}
       <ImpersonateControl />
       <LanguageSwitch />
+      <LogoutButton />
     </header>
   );
 }

@@ -3,9 +3,9 @@ import { HostNav } from "@/components/shell/HostNav";
 import { ImpersonateControl } from "@/components/shell/ImpersonateControl";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 import { Logo } from "@/components/shell/Logo";
+import { LogoutButton } from "@/components/shell/LogoutButton";
 
-// MD-15 H01/H12 header: logo, section tabs, then admin impersonation and language at the right.
-// The account menu comes with login (MD-7).
+// MD-15 H01/H12 header: logo, section tabs, then admin impersonation, language and logout at the right.
 export default function HostNavLayout({ children }: LayoutProps<"/">) {
   return (
     <>
@@ -20,6 +20,7 @@ export default function HostNavLayout({ children }: LayoutProps<"/">) {
         <div className="flex items-center gap-2">
           <ImpersonateControl />
           <LanguageSwitch />
+          <LogoutButton />
         </div>
       </header>
       <main className="flex flex-1 flex-col">{children}</main>

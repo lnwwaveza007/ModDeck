@@ -90,6 +90,16 @@ describe("slideElementSchema", () => {
     expect(slideElementSchema.safeParse({ ...text, italic: "yes" }).success).toBe(false);
   });
 
+  it("takes an optional 6-digit hex color on text and rejects invalid colors", () => {
+    const colored = slideElementSchema.safeParse({ ...text, color: "#2563eb" });
+    expect(colored.success).toBe(true);
+    expect(colored.data).toMatchObject({ color: "#2563eb" });
+    expect(slideElementSchema.safeParse({ ...text, color: "#AABBCC" }).success).toBe(true);
+    for (const bad of ["red", "#fff", "2563eb", "#12345g", "rgb(0,0,0)", ""]) {
+      expect(slideElementSchema.safeParse({ ...text, color: bad }).success).toBe(false);
+    }
+  });
+
   it("only accepts an image file name the api wrote", () => {
     for (const imageRef of ["../x.png", "a.svg", "https://evil.test/a.png", id]) {
       expect(slideElementSchema.safeParse({ ...image, imageRef }).success).toBe(false);

@@ -3,6 +3,8 @@ import type { DeckSummary, SlideDto } from "@moddeck/shared";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/client";
 import { createDeck, deleteDeck, duplicateDeck, listDecks, renameDeck } from "@/lib/api/decks";
+import { uploadPdf } from "@/lib/api/imports";
+import { deleteSlide } from "@/lib/api/slides";
 import { renderWithIntl } from "@/test/render";
 import { DeckList } from "./DeckList";
 
@@ -14,6 +16,8 @@ jest.mock("next/navigation", () => ({
   useRouter: () => mockRouter,
 }));
 jest.mock("@/lib/api/decks");
+jest.mock("@/lib/api/imports");
+jest.mock("@/lib/api/slides");
 
 const api = {
   list: jest.mocked(listDecks),
@@ -21,6 +25,8 @@ const api = {
   rename: jest.mocked(renameDeck),
   duplicate: jest.mocked(duplicateDeck),
   remove: jest.mocked(deleteDeck),
+  uploadPdf: jest.mocked(uploadPdf),
+  deleteSlide: jest.mocked(deleteSlide),
 };
 
 function deck(overrides: Partial<DeckSummary> = {}): DeckSummary {
@@ -309,5 +315,88 @@ describe("DeckList", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Something went wrong");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("link", { name: w03.title })).toBeInTheDocument();
+  });
+
+  it("creates a deck with an imported PDF, auto-fills the name, and opens the editor", async () => {
+    const blankFirst: SlideDto = {
+      id: "blank-1",
+      position: 0,
+      kind: "content",
+      elements: [],
+      activity: null,
+      updatedAt: "2026-10-31T03:00:00.000Z",
+    };
+    api.list.mockResolvedValue([]);
+    api.create.mockResolvedValue(
+      deck({ id: "pdf-deck", title: "Week 06 Slides", firstSlide: blankFirst, sessionCount: 0 }),
+    );
+    api.uploadPdf.mockResolvedValue({
+      id: "imp-1",
+      deckId: "pdf-deck",
+      fileName: "Week 06 Slides.pdf",
+      status: "queued",
+      pageCount: 5,
+      donePages: 0,
+      failedPages: 0,
+      errorCode: null,
+      createdAt: "2026-10-31T03:00:00.000Z",
+    });
+    api.deleteSlide.mockResolvedValue(undefined);
+    renderList();
+
+    fireEvent.click((await screen.findAllByRole("button", { name: "New deck" }))[0]);
+    const dialog = screen.getByRole("dialog", { name: "New deck" });
+    const file = new File(["%PDF-1.4"], "Week 06 Slides.pdf", { type: "application/pdf" });
+    fireEvent.change(within(dialog).getByTestId("create-deck-pdf-input"), {
+      target: { files: [file] },
+    });
+
+    expect(within(dialog).getByLabelText("Deck name")).toHaveValue("Week 06 Slides");
+    expect(within(dialog).getByText("Week 06 Slides.pdf")).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create deck" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/decks/pdf-deck"));
+    expect(api.create).toHaveBeenCalledWith("Week 06 Slides");
+    expect(api.uploadPdf).toHaveBeenCalledWith("pdf-deck", file, expect.any(Function));
+    expect(api.deleteSlide).toHaveBeenCalledWith("pdf-deck", "blank-1");
+  });
+
+  it("cleans up the new deck and shows the error if the PDF upload is rejected", async () => {
+    api.list.mockResolvedValue([]);
+    api.create.mockResolvedValue(deck({ id: "orphan", title: "Protected", sessionCount: 0 }));
+    api.uploadPdf.mockRejectedValue(
+      new ApiError(422, "INVALID_PAYLOAD", "protected", { field: "file", reason: "protected" }),
+    );
+    api.remove.mockResolvedValue(undefined);
+    renderList();
+
+    fireEvent.click((await screen.findAllByRole("button", { name: "New deck" }))[0]);
+    const dialog = screen.getByRole("dialog", { name: "New deck" });
+    const file = new File(["%PDF-1.4"], "Protected.pdf", { type: "application/pdf" });
+    fireEvent.change(within(dialog).getByTestId("create-deck-pdf-input"), {
+      target: { files: [file] },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Create deck" }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "This PDF is password protected. Remove the password and try again.",
+    );
+    expect(api.remove).toHaveBeenCalledWith("orphan");
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("rejects non-PDF files in the New deck dialog without calling the API", async () => {
+    api.list.mockResolvedValue([]);
+    renderList();
+
+    fireEvent.click((await screen.findAllByRole("button", { name: "New deck" }))[0]);
+    const dialog = screen.getByRole("dialog", { name: "New deck" });
+    const bad = new File(["hello"], "notes.txt", { type: "text/plain" });
+    fireEvent.change(within(dialog).getByTestId("create-deck-pdf-input"), {
+      target: { files: [bad] },
+    });
+
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Choose a PDF file.");
+    expect(api.create).not.toHaveBeenCalled();
   });
 });
