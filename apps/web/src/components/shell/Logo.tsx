@@ -1,29 +1,19 @@
+import Image from "next/image";
 import { cn } from "@/lib/cn";
 
-/** Orange tile with the screen icon, from every MD-15 header. */
+/** ModDeck icon (public/logo.png), shown in every header. */
 export function LogoMark({ size = "md" }: { size?: "md" | "lg" }) {
+  const px = size === "lg" ? 44 : 32;
   return (
-    <span
+    <Image
+      src="/logo.png"
+      alt=""
       aria-hidden="true"
-      className={cn(
-        "grid shrink-0 place-items-center bg-primary-500 text-white",
-        size === "lg" ? "size-11 rounded-lg" : "size-8 rounded-md",
-      )}
-    >
-      <svg
-        width={size === "lg" ? 24 : 18}
-        height={size === "lg" ? 24 : 18}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <rect x="3" y="5" width="18" height="12" rx="2" />
-        <path d="M8 21h8" />
-      </svg>
-    </span>
+      width={px}
+      height={px}
+      unoptimized
+      className="shrink-0"
+    />
   );
 }
 
