@@ -564,6 +564,7 @@ function InlineEditor({
         textAlign: element.type === "code" ? "left" : element.align,
         fontWeight: element.type === "text" && element.bold ? 700 : 400,
         ...(element.type === "text" ? textEffectStyle(element) : {}),
+        ...(element.type === "text" && element.color ? { color: element.color } : {}),
         lineHeight: element.type === "code" ? 1.5 : 1.4,
         whiteSpace: element.type === "code" ? "pre" : "pre-wrap",
         height: element.type === "code" && element.h !== undefined ? "100%" : undefined,

@@ -1,15 +1,21 @@
 "use client";
 
-import { arrayMove } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
-  IMPORT_MAX_BYTES,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
+import {
+  DECK_SLIDES_MAX,
   SLIDE_ELEMENTS_MAX,
   SLIDE_IMAGE_MAX_BYTES,
   type ImportDto,
-  type ActivityWordingBody,
   type SlideDto,
   type SlideElement,
   type SlideKind,
@@ -46,6 +52,7 @@ import {
   type LayerMove,
 } from "@/lib/editor/elements";
 import { History } from "@/lib/editor/history";
+import { IMPORT_MAX_MB, resolveImportErrorKey, validatePdfFile } from "@/lib/editor/import-error";
 import { mergeImported } from "@/lib/editor/import-merge";
 import { usePdfImport } from "@/lib/editor/use-pdf-import";
 import { readImageAspect } from "@/lib/editor/image";
@@ -57,6 +64,17 @@ import {
   type PollDraft,
 } from "@/lib/editor/poll-draft";
 import { SaveQueue } from "@/lib/editor/save-queue";
+import {
+  cloneElementsWithFreshIds,
+  moveSelectedSlides,
+  readSlideClipboard,
+  selectSlideRange,
+  snapshotOf,
+  toggleSlideSelection,
+  wordingFromSnapshot,
+  writeSlideClipboard,
+  type SlideSnapshot,
+} from "@/lib/editor/slide-selection";
 import {
   isWordCloudComplete,
   wordCloudBody,
@@ -79,7 +97,8 @@ import { InsertBar, type InsertKind } from "./InsertBar";
 import { PollEditor } from "./PollEditor";
 import { SaveIndicator } from "./SaveIndicator";
 import { SlideCanvas, type SlideCanvasHandle } from "./SlideCanvas";
-import { SlideList } from "./SlideList";
+import { SlideContextMenu } from "./SlideContextMenu";
+import { SlideList, type SlideSelectModifiers } from "./SlideList";
 import { WordCloudEditor } from "./WordCloudEditor";
 
 type Load =
@@ -100,10 +119,19 @@ export function DeckEditor({ deckId }: { deckId: string }) {
 
   const [queue] = useState(() => new SaveQueue());
   const canvas = useRef<SlideCanvasHandle>(null);
+  const navRef = useRef<HTMLElement>(null);
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [title, setTitle] = useState("");
   const [slides, setSlides] = useState<SlideDto[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedSlideIds, setSelectedSlideIds] = useState<string[]>([]);
+  const selectionAnchor = useRef<string | null>(null);
+  const [copiedSlides, setCopiedSlides] = useState<SlideSnapshot[]>(() => readSlideClipboard());
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    targetId: string | null;
+  } | null>(null);
   // Polls as the host writes them, by slide id. They reach the server once complete.
   const [pollDrafts] = useState(() => new Map<string, PollDraft>());
   // Word clouds the same way: the prompt and the limit per student, by slide id.
@@ -157,6 +185,13 @@ export function DeckEditor({ deckId }: { deckId: string }) {
 
   const selectedIndex = slides.findIndex((slide) => slide.id === selectedId);
   const selected = selectedIndex === -1 ? undefined : slides[selectedIndex];
+  const validSelectedIds = useMemo(() => {
+    const valid = slides
+      .filter((slide) => selectedSlideIds.includes(slide.id))
+      .map((slide) => slide.id);
+    if (valid.length > 0) return valid;
+    return selectedId && slides.some((slide) => slide.id === selectedId) ? [selectedId] : [];
+  }, [slides, selectedSlideIds, selectedId]);
   const elements = selected?.elements;
   // Only one selected element has its own settings; a group has the group tools.
   const picked = elements?.filter((el) => elementIds.includes(el.id)) ?? [];
@@ -166,11 +201,17 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     (deck: { title: string; slides: SlideDto[] }) => {
       setTitle(deck.title);
       setSlides(deck.slides);
-      setSelectedId((current) =>
-        deck.slides.some((slide) => slide.id === current) ? current : (deck.slides[0]?.id ?? null),
-      );
+      setSelectedId((current) => {
+        const next = deck.slides.some((slide) => slide.id === current)
+          ? current
+          : (deck.slides[0]?.id ?? null);
+        setSelectedSlideIds(next ? [next] : []);
+        selectionAnchor.current = next;
+        return next;
+      });
       setElementIds([]);
       setEditingId(null);
+      setContextMenu(null);
       // What the server has replaces what the host did, so older steps no longer fit.
       pollDrafts.clear();
       cloudDrafts.clear();
@@ -241,10 +282,50 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     [apply, deckId, handleLoadError, t, toast],
   );
 
-  function selectSlide(slideId: string) {
-    setSelectedId(slideId);
+  function selectSlide(slideId: string, modifiers?: SlideSelectModifiers) {
+    const orderedIds = latest.current.map((slide) => slide.id);
+    if (modifiers?.shiftKey) {
+      const range = selectSlideRange(orderedIds, selectionAnchor.current ?? selectedId, slideId);
+      setSelectedSlideIds(range);
+      setSelectedId(slideId);
+    } else if (modifiers?.ctrlKey || modifiers?.metaKey) {
+      const toggled = toggleSlideSelection(orderedIds, validSelectedIds, slideId);
+      setSelectedSlideIds(toggled.ids);
+      setSelectedId(toggled.activeId);
+      selectionAnchor.current = slideId;
+    } else {
+      setSelectedId(slideId);
+      setSelectedSlideIds([slideId]);
+      selectionAnchor.current = slideId;
+    }
     setElementIds([]);
     setEditingId(null);
+    setContextMenu(null);
+  }
+
+  function selectSlideIds(ids: string[], activeId?: string) {
+    const ordered = latest.current
+      .filter((slide) => ids.includes(slide.id))
+      .map((slide) => slide.id);
+    if (ordered.length === 0) return;
+    const primary = activeId && ordered.includes(activeId) ? activeId : ordered[0];
+    setSelectedSlideIds(ordered);
+    setSelectedId(primary);
+    selectionAnchor.current = ordered[0];
+    setElementIds([]);
+    setEditingId(null);
+    setContextMenu(null);
+  }
+
+  function openSlideContextMenu(event: ReactMouseEvent, targetId: string | null) {
+    if (targetId !== null && !validSelectedIds.includes(targetId)) {
+      setSelectedId(targetId);
+      setSelectedSlideIds([targetId]);
+      selectionAnchor.current = targetId;
+      setElementIds([]);
+      setEditingId(null);
+    }
+    setContextMenu({ x: event.clientX, y: event.clientY, targetId });
   }
 
   // The canvas changed: show it at once and save it after a short pause.
@@ -352,12 +433,9 @@ export function DeckEditor({ deckId }: { deckId: string }) {
 
   function importPdf(file: File) {
     setAddOpen(false);
-    const isPdf = file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
-    if (!isPdf) return void toast(tImport("errors.not_pdf"), { tone: "error" });
-    if (file.size > IMPORT_MAX_BYTES) {
-      return void toast(tImport("errors.too_large", { size: IMPORT_MAX_BYTES / (1024 * 1024) }), {
-        tone: "error",
-      });
+    const problem = validatePdfFile(file);
+    if (problem) {
+      return void toast(tImport(`errors.${problem}`, { size: IMPORT_MAX_MB }), { tone: "error" });
     }
     pdf.start(file).catch((error: unknown) => {
       if (error instanceof ApiError && error.status === 401) return router.replace("/login");
@@ -367,19 +445,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
 
   // The reason the server gave, or the status when the answer was not in the usual shape.
   function importError(error: unknown): string {
-    if (error instanceof ApiError) {
-      const reason = error.details?.reason;
-      if (typeof reason === "string" && tImport.has(`errors.${reason}` as "errors.not_pdf")) {
-        return tImport(`errors.${reason}` as "errors.not_pdf", {
-          size: IMPORT_MAX_BYTES / 1048576,
-        });
-      }
-      if (error.code === "IMPORT_RUNNING") return tImport("errors.running");
-      if (error.status === 413) {
-        return tImport("errors.too_large", { size: IMPORT_MAX_BYTES / 1048576 });
-      }
-    }
-    return tImport("errors.generic");
+    return tImport(`errors.${resolveImportErrorKey(error)}`, { size: IMPORT_MAX_MB });
   }
 
   function retryImportPages() {
@@ -479,48 +545,51 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const rootId = (id: string) => rootOf.current.get(id) ?? id;
   const currentId = (root: string) => currentOf.current.get(root) ?? root;
 
-  const snapshotOf = (slide: SlideDto) => ({
-    kind: slide.kind,
-    position: slide.position,
-    elements: slide.elements,
-    activity: slide.activity,
-  });
-
   function showSlides(next: SlideDto[]) {
     latest.current = next.map((slide, position) => ({ ...slide, position }));
     setSlides(latest.current);
   }
 
-  /** Puts a slide on the server and in the list, in the place it had. */
-  async function recreateSlide(snapshot: ReturnType<typeof snapshotOf>, originalId: string) {
-    const position = Math.min(snapshot.position, latest.current.length);
+  /** Creates a slide on the server from a snapshot, restoring activity wording when complete. */
+  async function createSlideFromSnapshot(
+    snapshot: SlideSnapshot,
+    position: number,
+    freshElementIds = false,
+  ): Promise<SlideDto> {
+    const elementsPayload = freshElementIds
+      ? cloneElementsWithFreshIds(snapshot.elements)
+      : snapshot.elements;
     const slide = await queue.run(() =>
       createSlide(deckId, {
         kind: snapshot.kind,
         position,
-        ...(snapshot.kind === "content" && { elements: snapshot.elements }),
+        ...(snapshot.kind === "content" && { elements: elementsPayload }),
       }),
     );
-    const wording: ActivityWordingBody | null = snapshot.activity?.prompt
-      ? {
-          prompt: snapshot.activity.prompt,
-          options: snapshot.activity.options.map(({ label }) => ({ label })),
-          imageRef: snapshot.activity.imageRef,
-          imageWithResults: snapshot.activity.imageWithResults,
-          ...(snapshot.kind === "word_cloud" && { maxEntries: snapshot.activity.maxEntries }),
-        }
-      : null;
+    const wording = wordingFromSnapshot(snapshot);
     if (wording) {
       const activity = await queue.run(() => editActivityWording(deckId, slide.id, wording));
       slide.activity = activity;
     }
+    return slide;
+  }
+
+  /** Puts a slide on the server and in the list, in the place it had. */
+  async function recreateSlide(
+    snapshot: SlideSnapshot,
+    originalId: string,
+    select = true,
+  ): Promise<SlideDto> {
+    const position = Math.min(snapshot.position, latest.current.length);
+    const slide = await createSlideFromSnapshot(snapshot, position, false);
     const root = rootId(originalId);
     currentOf.current.set(root, slide.id);
     rootOf.current.set(slide.id, root);
     const next = [...latest.current];
     next.splice(slide.position, 0, slide);
     showSlides(next);
-    selectSlide(slide.id);
+    if (select) selectSlide(slide.id);
+    return slide;
   }
 
   /** Takes a slide off the server and out of the list, and moves the selection to a neighbour. */
@@ -529,9 +598,31 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     const index = latest.current.findIndex((slide) => slide.id === slideId);
     const rest = latest.current.filter((slide) => slide.id !== slideId);
     showSlides(rest);
-    setSelectedId((current) =>
-      current === slideId ? (rest[index]?.id ?? rest[index - 1]?.id ?? null) : current,
-    );
+    setSelectedId((current) => {
+      const next = current === slideId ? (rest[index]?.id ?? rest[index - 1]?.id ?? null) : current;
+      setSelectedSlideIds(next ? [next] : []);
+      selectionAnchor.current = next;
+      return next;
+    });
+    setElementIds([]);
+    setEditingId(null);
+  }
+
+  /** Removes multiple slides from the server in sequence and selects a remaining neighbour. */
+  async function removeSlidesById(slideIds: string[]) {
+    const idSet = new Set(slideIds);
+    const targets = latest.current.filter((slide) => idSet.has(slide.id));
+    if (targets.length === 0) return;
+    const firstIndex = targets[0].position;
+    for (const target of targets) {
+      await queue.run(() => deleteSlide(deckId, target.id));
+    }
+    const rest = latest.current.filter((slide) => !idSet.has(slide.id));
+    showSlides(rest);
+    const next = rest[firstIndex]?.id ?? rest[firstIndex - 1]?.id ?? null;
+    setSelectedId(next);
+    setSelectedSlideIds(next ? [next] : []);
+    selectionAnchor.current = next;
     setElementIds([]);
     setEditingId(null);
   }
@@ -546,13 +637,48 @@ export function DeckEditor({ deckId }: { deckId: string }) {
         if (now) snapshot = snapshotOf(now);
         await removeSlide(currentId(root));
       },
-      redo: () => recreateSlide(snapshot, root),
+      redo: async () => {
+        await recreateSlide(snapshot, root);
+      },
     });
   }
 
-  function addSlide(kind: SlideKind) {
+  /** Undo/redo command for a batch of newly created slides (bulk duplicate or paste). */
+  function rememberNewSlides(created: SlideDto[]) {
+    if (created.length === 1) {
+      rememberNewSlide(created[0]);
+      return;
+    }
+    const entries = created.map((slide) => ({
+      root: rootId(slide.id),
+      snapshot: snapshotOf(slide),
+    }));
+    history.pushCommand({
+      undo: async () => {
+        for (const entry of entries) {
+          const now = latest.current.find((s) => s.id === currentId(entry.root));
+          if (now) entry.snapshot = snapshotOf(now);
+        }
+        await removeSlidesById(entries.map((entry) => currentId(entry.root)));
+      },
+      redo: async () => {
+        const sorted = [...entries].sort((a, b) => a.snapshot.position - b.snapshot.position);
+        const restored: SlideDto[] = [];
+        for (const entry of sorted) {
+          restored.push(await recreateSlide(entry.snapshot, entry.root, false));
+        }
+        if (restored.length > 0)
+          selectSlideIds(
+            restored.map((s) => s.id),
+            restored[0].id,
+          );
+      },
+    });
+  }
+
+  function addSlide(kind: SlideKind, positionOverride?: number) {
     setAddOpen(false);
-    const position = selectedIndex === -1 ? slides.length : selectedIndex + 1;
+    const position = positionOverride ?? (selectedIndex === -1 ? slides.length : selectedIndex + 1);
     queue
       .run(() => createSlide(deckId, { kind, position }))
       .then((slide) => {
@@ -565,18 +691,55 @@ export function DeckEditor({ deckId }: { deckId: string }) {
       }, recover);
   }
 
-  function duplicateSlideAction() {
-    if (!selected) return;
-    queue
-      .run(() => duplicateSlide(deckId, selected.id))
-      .then((slide) => {
-        const next = [...latest.current];
-        next.splice(slide.position, 0, slide);
-        showSlides(next);
-        selectSlide(slide.id);
-        rememberNewSlide(slide);
-        toast(t("toasts.duplicated"), { tone: "success" });
-      }, recover);
+  async function duplicateSlideAction(ids = validSelectedIds) {
+    const targets = latest.current.filter((slide) => ids.includes(slide.id));
+    if (targets.length === 0) return;
+    if (latest.current.length + targets.length > DECK_SLIDES_MAX) {
+      toast(t("errors.DECK_FULL", { max: DECK_SLIDES_MAX }), { tone: "error" });
+      return;
+    }
+    if (targets.length === 1) {
+      queue
+        .run(() => duplicateSlide(deckId, targets[0].id))
+        .then((slide) => {
+          const next = [...latest.current];
+          next.splice(slide.position, 0, slide);
+          showSlides(next);
+          selectSlide(slide.id);
+          rememberNewSlide(slide);
+          toast(t("toasts.duplicated"), { tone: "success" });
+        }, recover);
+      return;
+    }
+    try {
+      const created: SlideDto[] = [];
+      const working = [...latest.current];
+      for (const target of targets) {
+        const copy = await queue.run(() => duplicateSlide(deckId, target.id));
+        created.push(copy);
+        working.splice(copy.position, 0, copy);
+      }
+      // Group all duplicated slides right after the last selected slide.
+      const createdIds = new Set(created.map((s) => s.id));
+      const withoutCreated = working.filter((s) => !createdIds.has(s.id));
+      const lastTargetId = targets[targets.length - 1].id;
+      const anchorPos = withoutCreated.findIndex((s) => s.id === lastTargetId);
+      const insertAt = anchorPos === -1 ? withoutCreated.length : anchorPos + 1;
+      const reordered = [...withoutCreated];
+      reordered.splice(insertAt, 0, ...created);
+      const orderedIds = reordered.map((s) => s.id);
+      showSlides(reordered);
+      await queue.run(() => reorderSlides(deckId, orderedIds));
+      const placed = latest.current.filter((s) => createdIds.has(s.id));
+      selectSlideIds(
+        placed.map((s) => s.id),
+        placed[0]?.id,
+      );
+      rememberNewSlides(placed);
+      toast(t("toasts.duplicatedMany", { count: placed.length }), { tone: "success" });
+    } catch (error) {
+      recover(error);
+    }
   }
 
   async function applyOrder(slideIds: string[]) {
@@ -596,37 +759,128 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   }
 
   function moveSlide(delta: -1 | 1) {
-    const to = selectedIndex + delta;
-    if (selectedIndex === -1 || to < 0 || to >= slides.length) return;
-    reorder(
-      arrayMove(
-        slides.map((slide) => slide.id),
-        selectedIndex,
-        to,
-      ),
+    const next = moveSelectedSlides(
+      slides.map((slide) => slide.id),
+      validSelectedIds,
+      delta,
     );
+    if (next) reorder(next);
   }
 
-  /** No confirmation: Undo brings the slide back, in its place and with its content. */
-  async function deleteSlideAction() {
-    if (!selected) return;
-    const target = selected;
-    const snapshot = snapshotOf(target);
-    const root = rootId(target.id);
+  /** No confirmation: Undo brings the slide(s) back, in their exact places and with content. */
+  async function deleteSlideAction(ids = validSelectedIds) {
+    const targets = latest.current.filter((slide) => ids.includes(slide.id));
+    if (targets.length === 0) return;
+    if (targets.length === 1) {
+      const target = targets[0];
+      const snapshot = snapshotOf(target);
+      const root = rootId(target.id);
+      try {
+        await removeSlide(target.id);
+      } catch (error) {
+        recover(error);
+        return;
+      }
+      history.pushCommand({
+        undo: async () => {
+          await recreateSlide(snapshot, root);
+        },
+        redo: () => removeSlide(currentId(root)),
+      });
+      toast(t("toasts.deleted"), {
+        tone: "success",
+        action: { label: t("toasts.undo"), onClick: () => void undo() },
+      });
+      return;
+    }
+
+    const entries = targets.map((target) => ({
+      id: target.id,
+      root: rootId(target.id),
+      snapshot: snapshotOf(target),
+    }));
     try {
-      await removeSlide(target.id);
+      await removeSlidesById(entries.map((entry) => entry.id));
     } catch (error) {
       recover(error);
       return;
     }
     history.pushCommand({
-      undo: () => recreateSlide(snapshot, root),
-      redo: () => removeSlide(currentId(root)),
+      undo: async () => {
+        const sorted = [...entries].sort((a, b) => a.snapshot.position - b.snapshot.position);
+        const restored: SlideDto[] = [];
+        for (const entry of sorted) {
+          restored.push(await recreateSlide(entry.snapshot, entry.root, false));
+        }
+        if (restored.length > 0)
+          selectSlideIds(
+            restored.map((s) => s.id),
+            restored[0].id,
+          );
+      },
+      redo: () => removeSlidesById(entries.map((entry) => currentId(entry.root))),
     });
-    toast(t("toasts.deleted"), {
+    toast(t("toasts.deletedMany", { count: entries.length }), {
       tone: "success",
       action: { label: t("toasts.undo"), onClick: () => void undo() },
     });
+  }
+
+  function copySlidesAction(ids = validSelectedIds) {
+    const targets = latest.current.filter((slide) => ids.includes(slide.id));
+    if (targets.length === 0) return;
+    const snapshots = targets.map(snapshotOf);
+    setCopiedSlides(snapshots);
+    writeSlideClipboard(snapshots);
+    toast(
+      snapshots.length === 1
+        ? t("toasts.copied")
+        : t("toasts.copiedMany", { count: snapshots.length }),
+      { tone: "success" },
+    );
+  }
+
+  async function pasteSlidesAction(afterSlideId?: string | null) {
+    const source = copiedSlides.length > 0 ? copiedSlides : readSlideClipboard();
+    if (source.length === 0) return;
+    if (latest.current.length + source.length > DECK_SLIDES_MAX) {
+      toast(t("errors.DECK_FULL", { max: DECK_SLIDES_MAX }), { tone: "error" });
+      return;
+    }
+
+    let insertAt = latest.current.length;
+    if (afterSlideId) {
+      const idx = latest.current.findIndex((slide) => slide.id === afterSlideId);
+      if (idx !== -1) insertAt = idx + 1;
+    } else if (validSelectedIds.length > 0) {
+      const indices = validSelectedIds
+        .map((id) => latest.current.findIndex((slide) => slide.id === id))
+        .filter((idx) => idx !== -1);
+      if (indices.length > 0) insertAt = Math.max(...indices) + 1;
+    }
+
+    try {
+      const created: SlideDto[] = [];
+      for (const [offset, snap] of source.entries()) {
+        const slide = await createSlideFromSnapshot(snap, insertAt + offset, true);
+        created.push(slide);
+      }
+      const next = [...latest.current];
+      next.splice(insertAt, 0, ...created);
+      showSlides(next);
+      const placed = latest.current.filter((s) => created.some((c) => c.id === s.id));
+      selectSlideIds(
+        placed.map((s) => s.id),
+        placed[0]?.id,
+      );
+      rememberNewSlides(placed);
+      toast(
+        placed.length === 1 ? t("toasts.pasted") : t("toasts.pastedMany", { count: placed.length }),
+        { tone: "success" },
+      );
+    } catch (error) {
+      recover(error);
+    }
   }
 
   // Puts a slide's elements back as they were, and shows that slide.
@@ -669,22 +923,96 @@ export function DeckEditor({ deckId }: { deckId: string }) {
   const undo = () => inOrder(() => history.undo(applyElements));
   const redo = () => inOrder(() => history.redo(applyElements));
 
-  // Ctrl or Cmd + Z undoes, with Shift (or Ctrl + Y) redoes. A text box keeps its own undo.
-  const keys = useRef({ undo, redo });
+  // Keyboard shortcuts: Undo/Redo, plus Copy/Paste/Select-all/Delete for slides.
+  // Text inputs keep their own native shortcuts.
+  const keys = useRef({
+    undo,
+    redo,
+    copySlides: () => copySlidesAction(),
+    pasteSlides: () => pasteSlidesAction(),
+    deleteSlides: () => deleteSlideAction(),
+    selectAllSlides: () =>
+      selectSlideIds(
+        latest.current.map((s) => s.id),
+        selectedId ?? undefined,
+      ),
+    clearBulkSelection: () => selectedId && selectSlide(selectedId),
+    hasSelectedSlides: false,
+    hasBulkSelection: false,
+    hasElementSelection: false,
+    hasClipboard: false,
+  });
   useEffect(() => {
-    keys.current = { undo, redo };
+    keys.current = {
+      undo,
+      redo,
+      copySlides: () => copySlidesAction(),
+      pasteSlides: () => pasteSlidesAction(),
+      deleteSlides: () => deleteSlideAction(),
+      selectAllSlides: () =>
+        selectSlideIds(
+          latest.current.map((s) => s.id),
+          selectedId ?? undefined,
+        ),
+      clearBulkSelection: () => selectedId && selectSlide(selectedId),
+      hasSelectedSlides: validSelectedIds.length > 0,
+      hasBulkSelection: validSelectedIds.length > 1,
+      hasElementSelection: elementIds.length > 0,
+      hasClipboard: copiedSlides.length > 0 || readSlideClipboard().length > 0,
+    };
   });
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      if (["TEXTAREA", "INPUT", "SELECT"].includes((event.target as HTMLElement).tagName)) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (["TEXTAREA", "INPUT", "SELECT"].includes(target.tagName) || target.isContentEditable)
+      ) {
+        return;
+      }
+      const inExplorer = Boolean(target && navRef.current?.contains(target));
       const key = event.key.toLowerCase();
-      if (key === "z" && !event.shiftKey) {
+
+      if (event.ctrlKey || event.metaKey) {
+        if (event.altKey) return;
+        if (key === "z" && !event.shiftKey) {
+          event.preventDefault();
+          void keys.current.undo();
+        } else if ((key === "z" && event.shiftKey) || key === "y") {
+          event.preventDefault();
+          void keys.current.redo();
+        } else if (key === "c" && !event.shiftKey) {
+          const textSelection = window.getSelection?.()?.toString() ?? "";
+          if (
+            !textSelection &&
+            keys.current.hasSelectedSlides &&
+            (!keys.current.hasElementSelection || inExplorer)
+          ) {
+            event.preventDefault();
+            keys.current.copySlides();
+          }
+        } else if (key === "v" && !event.shiftKey) {
+          if (keys.current.hasClipboard && (!keys.current.hasElementSelection || inExplorer)) {
+            event.preventDefault();
+            void keys.current.pasteSlides();
+          }
+        } else if (key === "a" && !event.shiftKey && inExplorer && latest.current.length > 0) {
+          event.preventDefault();
+          keys.current.selectAllSlides();
+        }
+        return;
+      }
+
+      if (
+        (event.key === "Delete" || event.key === "Backspace") &&
+        inExplorer &&
+        keys.current.hasSelectedSlides
+      ) {
         event.preventDefault();
-        void keys.current.undo();
-      } else if ((key === "z" && event.shiftKey) || key === "y") {
+        void keys.current.deleteSlides();
+      } else if (event.key === "Escape" && inExplorer && keys.current.hasBulkSelection) {
         event.preventDefault();
-        void keys.current.redo();
+        keys.current.clearBulkSelection();
       }
     };
     document.addEventListener("keydown", onKeyDown);
@@ -787,6 +1115,13 @@ export function DeckEditor({ deckId }: { deckId: string }) {
     </Button>
   );
 
+  const slideIds = slides.map((slide) => slide.id);
+  const canMoveUp = moveSelectedSlides(slideIds, validSelectedIds, -1) !== null;
+  const canMoveDown = moveSelectedSlides(slideIds, validSelectedIds, 1) !== null;
+  const canPaste = copiedSlides.length > 0;
+  const canDuplicateSelected =
+    validSelectedIds.length > 0 && slides.length + validSelectedIds.length <= DECK_SLIDES_MAX;
+
   return (
     // From lg up the editor is exactly one screen tall: the header and the toolbar keep their
     // height, the slide takes what is left, and the slide list and side panel scroll on their own.
@@ -795,14 +1130,31 @@ export function DeckEditor({ deckId }: { deckId: string }) {
       <ImportProgress state={pdf.state} onRetry={retryImportPages} onDismiss={pdf.dismiss} />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <nav
+          ref={navRef}
           aria-label={tPages("deckEditor.title")}
           className="flex shrink-0 flex-col gap-2 border-b border-neutral-200 bg-background p-2 lg:min-h-0 lg:w-44 lg:border-r lg:border-b-0 xl:w-48"
         >
+          {validSelectedIds.length > 1 && (
+            <div className="flex items-center justify-between gap-1 rounded-md bg-primary-50 px-2 py-1 text-xs font-semibold text-primary-700">
+              <span>{t("selection.count", { count: validSelectedIds.length })}</span>
+              <button
+                type="button"
+                aria-label={t("selection.clear")}
+                onClick={() => selectedId && selectSlide(selectedId)}
+                className="grid size-5 place-items-center rounded text-primary-700 hover:bg-primary-100 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                ×
+              </button>
+            </div>
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-0.5 max-lg:max-h-48">
             <SlideList
               slides={slides}
               selectedId={selectedId}
+              selectedIds={validSelectedIds}
               onSelect={selectSlide}
+              onSelectIds={selectSlideIds}
+              onContextMenu={openSlideContextMenu}
               onReorder={reorder}
             />
           </div>
@@ -850,7 +1202,7 @@ export function DeckEditor({ deckId }: { deckId: string }) {
                   <IconButton
                     compact
                     label={t("toolbar.moveUp")}
-                    disabled={selectedIndex === 0}
+                    disabled={!canMoveUp}
                     onClick={() => moveSlide(-1)}
                   >
                     <ArrowUpIcon />
@@ -858,12 +1210,17 @@ export function DeckEditor({ deckId }: { deckId: string }) {
                   <IconButton
                     compact
                     label={t("toolbar.moveDown")}
-                    disabled={selectedIndex === slides.length - 1}
+                    disabled={!canMoveDown}
                     onClick={() => moveSlide(1)}
                   >
                     <ArrowDownIcon />
                   </IconButton>
-                  <IconButton compact label={t("toolbar.duplicate")} onClick={duplicateSlideAction}>
+                  <IconButton
+                    compact
+                    label={t("toolbar.duplicate")}
+                    disabled={!canDuplicateSelected}
+                    onClick={() => void duplicateSlideAction()}
+                  >
                     <DuplicateIcon />
                   </IconButton>
                   <IconButton
@@ -1003,6 +1360,34 @@ export function DeckEditor({ deckId }: { deckId: string }) {
           onImportPdf={importPdf}
           importDisabled={pdf.busy}
           onClose={() => setAddOpen(false)}
+        />
+      )}
+
+      {contextMenu && (
+        <SlideContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          selectedCount={validSelectedIds.length}
+          totalSlides={slides.length}
+          hasTargetSlide={contextMenu.targetId !== null}
+          canPaste={canPaste}
+          canDuplicate={canDuplicateSelected}
+          canMoveUp={canMoveUp}
+          canMoveDown={canMoveDown}
+          onCopy={() => copySlidesAction()}
+          onPaste={() => void pasteSlidesAction(contextMenu.targetId)}
+          onDuplicate={() => void duplicateSlideAction()}
+          onMoveUp={() => moveSlide(-1)}
+          onMoveDown={() => moveSlide(1)}
+          onInsertBlankAfter={() => {
+            const idx = contextMenu.targetId
+              ? slides.findIndex((slide) => slide.id === contextMenu.targetId)
+              : selectedIndex;
+            addSlide("content", idx === -1 ? slides.length : idx + 1);
+          }}
+          onSelectAll={() => selectSlideIds(slideIds, selectedId ?? slideIds[0])}
+          onRemove={() => void deleteSlideAction()}
+          onClose={() => setContextMenu(null)}
         />
       )}
     </div>

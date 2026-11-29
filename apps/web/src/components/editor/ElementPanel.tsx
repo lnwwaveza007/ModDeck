@@ -5,6 +5,7 @@ import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CODE_LANGUAGES,
   ELEMENT_TEXT_MAX,
+  HEX_COLOR_PATTERN,
   SLIDE_IMAGE_MAX_BYTES,
   SLIDE_IMAGE_TYPES,
   SLIDE_ELEMENTS_MAX,
@@ -403,6 +404,121 @@ function AlignButtons({
   );
 }
 
+const DEFAULT_TEXT_COLOR = "#171717";
+
+// Quick-pick swatches for text color: default dark, gray, white, brand orange, and clear accents.
+const TEXT_COLOR_PRESETS = [
+  "#171717",
+  "#525252",
+  "#ffffff",
+  "#ea580c",
+  "#dc2626",
+  "#d97706",
+  "#16a34a",
+  "#2563eb",
+  "#7c3aed",
+  "#db2777",
+] as const;
+
+function TextColorControl({
+  color,
+  onChange,
+}: {
+  color: string | undefined;
+  onChange: (color: string | undefined) => void;
+}) {
+  const t = useTranslations("editor.panel");
+  const pickerId = useId();
+  const normalized = color?.toLowerCase();
+  const [draft, setDraft] = useState(color ?? DEFAULT_TEXT_COLOR);
+  const [prevColor, setPrevColor] = useState(color);
+
+  if (color !== prevColor) {
+    setPrevColor(color);
+    setDraft(color ?? DEFAULT_TEXT_COLOR);
+  }
+
+  function handleHexInput(raw: string) {
+    setDraft(raw);
+    const trimmed = raw.trim();
+    const withHash = trimmed.startsWith("#") ? trimmed : `#${trimmed}`;
+    if (HEX_COLOR_PATTERN.test(withHash)) {
+      onChange(withHash.toLowerCase());
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div role="group" aria-label={t("color")} className="flex flex-wrap items-center gap-1.5">
+        {TEXT_COLOR_PRESETS.map((hex) => {
+          const active = normalized === hex;
+          return (
+            <button
+              key={hex}
+              type="button"
+              aria-pressed={active}
+              aria-label={t("colorPreset", { hex })}
+              title={hex}
+              onClick={() => onChange(hex)}
+              className={cn(
+                "size-7 rounded-full border transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                active
+                  ? "ring-2 ring-primary-500 ring-offset-2"
+                  : hex === "#ffffff"
+                    ? "border-neutral-300"
+                    : "border-black/15",
+              )}
+              style={{ backgroundColor: hex }}
+            />
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-2">
+        <label
+          htmlFor={pickerId}
+          title={t("colorCustom")}
+          className="relative grid size-9 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md border border-border bg-background focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-ring"
+        >
+          <span
+            aria-hidden="true"
+            className="size-6 rounded-sm border border-black/15"
+            style={{ backgroundColor: color ?? DEFAULT_TEXT_COLOR }}
+          />
+          <input
+            id={pickerId}
+            type="color"
+            aria-label={t("colorCustom")}
+            value={color ?? DEFAULT_TEXT_COLOR}
+            onChange={(event) => onChange(event.target.value.toLowerCase())}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          />
+        </label>
+        <input
+          type="text"
+          aria-label={t("colorHex")}
+          value={draft}
+          maxLength={7}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          onChange={(event) => handleHexInput(event.target.value)}
+          onBlur={() => setDraft(color ?? DEFAULT_TEXT_COLOR)}
+          className="h-9 min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 font-mono text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+        />
+        {color !== undefined && (
+          <button
+            type="button"
+            onClick={() => onChange(undefined)}
+            className="h-9 shrink-0 rounded-md border border-border bg-background px-2.5 text-xs font-semibold text-neutral-700 hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+          >
+            {t("colorReset")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function TextControls({
   element,
   onChange,
@@ -467,6 +583,10 @@ function TextControls({
           ))}
         </div>
         <AlignButtons value={element.align} onChange={(align) => onChange({ align })} />
+      </Section>
+
+      <Section title={t("color")}>
+        <TextColorControl color={element.color} onChange={(color) => onChange({ color })} />
       </Section>
     </>
   );

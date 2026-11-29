@@ -14,6 +14,11 @@
     "decks": "เด็คของฉัน",
     "sessions": "ประวัติเซสชัน"
   },
+  "auth": {
+    "logout": "ออกจากระบบ",
+    "loggingOut": "กำลังออกจากระบบ…",
+    "logoutRetry": "ลองอีกครั้ง"
+  },
   "impersonate": {
     "open": "สวมสิทธิ์ผู้ใช้",
     "title": "สวมสิทธิ์ผู้ใช้",
@@ -298,7 +303,14 @@
     },
     "create": {
       "title": "เด็คใหม่",
-      "submit": "สร้างเด็ค"
+      "submit": "สร้างเด็ค",
+      "creating": "กำลังสร้างเด็ค…",
+      "pdfLabel": "นำเข้าสไลด์จาก PDF (ไม่บังคับ)",
+      "pdfButton": "เลือกไฟล์ PDF",
+      "pdfHint": "แต่ละหน้าจะกลายเป็นสไลด์รูปภาพ ขนาดไม่เกิน {size} MB",
+      "pdfRemove": "นำไฟล์ PDF ออก",
+      "uploading": "กำลังอัปโหลด PDF ({percent}%)…",
+      "checking": "กำลังตรวจสอบ PDF…"
     },
     "renameDialog": {
       "title": "เปลี่ยนชื่อเด็ค",
@@ -522,6 +534,11 @@
       "underline": "ขีดเส้นใต้",
       "strikethrough": "ขีดฆ่า",
       "effects": "เอฟเฟกต์ข้อความ",
+      "color": "สีตัวอักษร",
+      "colorCustom": "เลือกสีตัวอักษรเอง",
+      "colorHex": "รหัสสี Hex",
+      "colorReset": "รีเซ็ต",
+      "colorPreset": "สี {hex}",
       "textAlign": "การจัดแนวข้อความ",
       "align": {
         "left": "ซ้าย",
@@ -568,8 +585,32 @@
     "toasts": {
       "added": "เพิ่มสไลด์แล้ว",
       "duplicated": "ทำสำเนาสไลด์แล้ว",
+      "duplicatedMany": "ทำสำเนา {count} สไลด์แล้ว",
       "deleted": "ลบสไลด์แล้ว",
+      "deletedMany": "ลบ {count} สไลด์แล้ว",
+      "copied": "คัดลอกสไลด์แล้ว",
+      "copiedMany": "คัดลอก {count} สไลด์แล้ว",
+      "pasted": "วางสไลด์แล้ว",
+      "pastedMany": "วาง {count} สไลด์แล้ว",
       "undo": "เลิกทำ"
+    },
+    "contextMenu": {
+      "label": "เมนูจัดการสไลด์",
+      "selectedCount": "เลือกอยู่ {count} สไลด์",
+      "copy": "คัดลอก",
+      "paste": "วาง",
+      "duplicate": "ทำสำเนา",
+      "duplicateMany": "ทำสำเนา {count} สไลด์",
+      "moveUp": "เลื่อนขึ้น",
+      "moveDown": "เลื่อนลง",
+      "insertAfter": "เพิ่มสไลด์ว่างต่อท้าย",
+      "selectAll": "เลือกทุกสไลด์",
+      "remove": "ลบ",
+      "removeMany": "ลบ {count} สไลด์"
+    },
+    "selection": {
+      "count": "เลือก {count} สไลด์",
+      "clear": "ล้างการเลือก"
     },
     "session": {
       "start": "เริ่มเซสชัน",
@@ -582,6 +623,7 @@
       "imageSize": "รูปภาพนี้ใหญ่กว่า {size} MB",
       "generic": "ทำรายการไม่สำเร็จ ตัวแก้ไขโหลดใหม่แล้ว",
       "DECK_INCOMPLETE": "ทำกิจกรรมให้ครบทุกข้อก่อนเริ่มเซสชัน",
+      "DECK_FULL": "เด็คมีสไลด์ได้ไม่เกิน {max} สไลด์",
       "IMPORT_RUNNING": "กำลังนำเข้าไฟล์ PDF อยู่ ลองใหม่เมื่อนำเข้าเสร็จ",
       "ACTIVITY_HAS_RESULTS": "กิจกรรมนี้มีผลจากเซสชันที่ผ่านมา ให้ลบเซสชันนั้นในประวัติเซสชันก่อน"
     },

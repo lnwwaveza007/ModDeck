@@ -12,8 +12,10 @@ import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { ApiError } from "@/lib/api/client";
 import { createDeck, deleteDeck, duplicateDeck, listDecks, renameDeck } from "@/lib/api/decks";
+import { uploadPdf } from "@/lib/api/imports";
+import { deleteSlide } from "@/lib/api/slides";
 import { DeckCard } from "./DeckCard";
-import { DeckTitleDialog, DeleteDeckDialog } from "./DeckDialogs";
+import { DeckTitleDialog, DeleteDeckDialog, type CreateDeckPdfOption } from "./DeckDialogs";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; decks: DeckSummary[] };
 type OpenDialog =
@@ -63,8 +65,23 @@ export function DeckList() {
         : current,
     );
 
-  async function create(title: string) {
+  async function create(title: string, pdf?: CreateDeckPdfOption) {
     const deck = await createDeck(title);
+    if (pdf) {
+      try {
+        await uploadPdf(deck.id, pdf.file, pdf.onProgress);
+        if (
+          deck.firstSlide &&
+          deck.firstSlide.kind === "content" &&
+          deck.firstSlide.elements.length === 0
+        ) {
+          await deleteSlide(deck.id, deck.firstSlide.id).catch(() => undefined);
+        }
+      } catch (error) {
+        await deleteDeck(deck.id).catch(() => undefined);
+        throw error;
+      }
+    }
     update((decks) => [deck, ...decks]);
     router.push(`/decks/${deck.id}`);
   }
