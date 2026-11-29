@@ -86,7 +86,19 @@ jobs:
           [ -f "$DEPLOY_DIR/certs/fullchain.pem" ] || { echo "::error::No TLS cert in $DEPLOY_DIR/certs. Run deploy/staging/vm-setup.sh on the VM."; exit 1; }
 
       - name: Copy stack files
-        run: cp deploy/staging/docker-compose.yml deploy/staging/nginx.conf deploy/staging/init.sql "$DEPLOY_DIR/"
+        run: |
+          cp deploy/staging/docker-compose.yml deploy/staging/nginx.conf deploy/staging/init.sql "$DEPLOY_DIR/"
+          # Remove stale monitoring files or root-owned placeholder dirs created by Docker on failed mounts.
+          if [ -e "$DEPLOY_DIR/monitoring" ]; then
+            rm -rf "$DEPLOY_DIR/monitoring" 2>/dev/null || {
+              stale="$DEPLOY_DIR/monitoring.stale.$$"
+              mv "$DEPLOY_DIR/monitoring" "$stale"
+              docker run --rm -v "$DEPLOY_DIR:/deploy" redis:7-alpine rm -rf "/deploy/$(basename "$stale")" || true
+            }
+          fi
+          cp -r deploy/staging/monitoring "$DEPLOY_DIR/monitoring"
+          # Prometheus (uid 65534) and Grafana (uid 472) run as non-root inside their containers.
+          chmod -R a+rX "$DEPLOY_DIR/monitoring"
 
       - name: Write .env from secrets
         env:
@@ -133,6 +145,11 @@ jobs:
       - name: Reload Nginx config
         working-directory: ${{ env.DEPLOY_DIR }}
         run: docker compose exec -T nginx nginx -s reload
+
+      # Recreate monitoring containers so they mount updated config files from ./monitoring.
+      - name: Restart monitoring services
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: docker compose up -d --force-recreate --no-deps prometheus grafana
 
       - name: Smoke check /health through Nginx
         run: |
