@@ -140,7 +140,7 @@ describe("Co-host page", () => {
     );
   });
 
-  it("gives the co-host in control the presenter, without wording edits or End Session", async () => {
+  it("gives the co-host in control the presenter, without wording edits", async () => {
     jest.mocked(getSessionControl).mockResolvedValue(control({ controllerId: ta.userId }));
     open();
 
@@ -148,7 +148,6 @@ describe("Co-host page", () => {
       await screen.findByText(/You took over presenter control from Aj. Somsak/),
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Invite co-host" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "End Session" })).toBeNull();
     const strip = screen.getByRole("navigation", { name: "Slides" });
     fireEvent.click(within(strip).getByRole("button", { name: "Go to slide 2" }));
     await waitFor(() => expect(moveToSlide).toHaveBeenCalledWith("s1", "slide-1"));
@@ -169,7 +168,6 @@ describe("Owner", () => {
     open();
 
     fireEvent.click(await screen.findByRole("button", { name: "Invite co-host" }));
-    expect(screen.getByRole("button", { name: "End Session" })).toBeVisible();
     const dialog = screen.getByRole("dialog", { name: "Co-host" });
     const email = within(dialog).getByLabelText("KMUTT email");
     fireEvent.change(email, { target: { value: "ploy@gmail.com" } });

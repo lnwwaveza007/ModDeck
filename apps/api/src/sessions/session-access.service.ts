@@ -9,8 +9,8 @@ const uuid = z.uuid();
 /**
  * What a host-side call needs (F12, MD-5 §2.5):
  * - `member`: the owner or the co-host. Reading the live session, Q&A moderation, the people list.
- * - `control`: whoever runs presenter control now. Slides, activities, toggles.
- * - `owner`: the owner only. Inviting or removing the co-host, ending the session.
+ * - `control`: whoever runs presenter control now. Slides, activities, toggles, ending the session.
+ * - `owner`: the owner only. Inviting or removing the co-host.
  * Participants never pass: they have a participant token, not a role in the session.
  */
 export type SessionNeed = "member" | "control" | "owner";

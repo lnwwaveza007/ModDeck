@@ -289,11 +289,6 @@ describe("Co-host (e2e)", () => {
     await as(laptop().patch(`/sessions/${sessionId}`), owner)
       .send({ currentSlideId: slides[0].id })
       .expect(403);
-    // In control, the co-host still cannot end the session: that stays with the owner.
-    const end = await as(device().patch(`/sessions/${sessionId}`), ta)
-      .send({ status: "ended" })
-      .expect(403);
-    expect(end.body.error.code).toBe("ROOM_FORBIDDEN");
     // A second take-over changes nothing and logs nothing.
     await as(device().post(`/sessions/${sessionId}/takeovers`), ta).expect(200);
 
