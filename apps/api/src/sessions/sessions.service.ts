@@ -121,9 +121,10 @@ export class SessionsService {
   /**
    * Ends the session now. The 2 s hold on the End Session button is the guard against an
    * accidental end, so there is no undo window. Safe to repeat: a second call changes nothing.
+   * Only the owner ends a session, also while the co-host has control (F12).
    */
   async end(userId: string, sessionId: string) {
-    const session = await this.access.check(userId, sessionId, "control");
+    const session = await this.access.check(userId, sessionId, "owner");
     await this.finish(session);
     return { status: "ended" as const };
   }

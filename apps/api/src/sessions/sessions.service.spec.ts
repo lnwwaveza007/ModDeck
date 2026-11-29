@@ -104,15 +104,16 @@ describe("SessionsService.end", () => {
     expect(events.publish).not.toHaveBeenCalled();
   });
 
-  it("lets a co-host end the session only after a take-over (F12)", async () => {
+  it("never lets a co-host end the session, even in control (F12)", async () => {
     const before = setup({});
-    await expectApiError(before.service.end(COHOST, SESSION), 403, "NOT_CONTROLLER");
+    await expectApiError(before.service.end(COHOST, SESSION), 403, "ROOM_FORBIDDEN");
     expect(before.session.updateMany).not.toHaveBeenCalled();
 
     const after = setup({ controllerId: COHOST });
-    await expect(after.service.end(COHOST, SESSION)).resolves.toEqual({ status: "ended" });
-    // The owner lost control to the co-host: they take it back before they end the session.
-    await expectApiError(after.service.end(OWNER, SESSION), 403, "NOT_CONTROLLER");
+    await expectApiError(after.service.end(COHOST, SESSION), 403, "ROOM_FORBIDDEN");
+    expect(after.session.updateMany).not.toHaveBeenCalled();
+    // The owner can end the session while the co-host has control.
+    await expect(after.service.end(OWNER, SESSION)).resolves.toEqual({ status: "ended" });
   });
 
   it("answers 404 for a session of another host", async () => {

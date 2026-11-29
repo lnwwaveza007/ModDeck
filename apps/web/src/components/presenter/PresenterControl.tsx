@@ -216,7 +216,10 @@ export function PresenterControl({
         <Button variant="ghost" onClick={() => setHelp(true)} aria-label={t("shortcuts.title")}>
           ? <Kbd>?</Kbd>
         </Button>
-        <EndSessionButton ending={end.ending} onEnd={() => void end.end().catch(onError)} />
+        {/* Only the owner ends the session, also while the co-host has control. */}
+        {isOwner && (
+          <EndSessionButton ending={end.ending} onEnd={() => void end.end().catch(onError)} />
+        )}
       </header>
 
       <div className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col gap-4 p-4 lg:px-6">
