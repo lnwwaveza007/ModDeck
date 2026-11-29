@@ -1,18 +1,21 @@
 import Image from "next/image";
 import { cn } from "@/lib/cn";
+// Imported, not served from public/: an imported image gets the basePath (staging runs
+// under /capstone26/cp26ssa2), while a "/logo.png" string would point at the site root.
+import logo from "./logo.png";
 
-/** ModDeck icon (public/logo.png), shown in every header. */
+/** ModDeck icon, shown in every header. */
 export function LogoMark({ size = "md" }: { size?: "md" | "lg" }) {
-  const px = size === "lg" ? 44 : 32;
+  const px = size === "lg" ? 56 : 40;
   return (
     <Image
-      src="/logo.png"
+      src={logo}
       alt=""
       aria-hidden="true"
       width={px}
       height={px}
       unoptimized
-      className="shrink-0"
+      className="block shrink-0"
     />
   );
 }
