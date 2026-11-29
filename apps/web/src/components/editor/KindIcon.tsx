@@ -1,5 +1,4 @@
-export type TileKind =
-  "content" | "text" | "code" | "math" | "image" | "poll" | "word_cloud" | "qa";
+export type TileKind = "content" | "text" | "code" | "math" | "image" | "poll" | "word_cloud";
 
 const stroke = {
   fill: "none",
@@ -31,12 +30,6 @@ export function KindIcon({ kind }: { kind: TileKind }) {
       )}
       {kind === "poll" && <path d="M5 20V10M12 20V4M19 20v-7" />}
       {kind === "word_cloud" && <path d="M7 18a4 4 0 010-8 5 5 0 019.6-1.2A3.6 3.6 0 0117 18z" />}
-      {kind === "qa" && (
-        <>
-          <path d="M4 5h16v11H9l-5 4z" />
-          <path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1-1.5 2M12 15h.01" />
-        </>
-      )}
     </svg>
   );
 }

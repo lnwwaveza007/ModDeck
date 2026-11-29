@@ -729,11 +729,11 @@ describe("DeckEditor: slides", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers Live Poll and Word Cloud, and Q&A as coming soon", async () => {
+  it("offers Live Poll and Word Cloud, and no Q&A", async () => {
     await renderEditor();
     fireEvent.click(screen.getByRole("button", { name: "Add slide" }));
     const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByRole("button", { name: /^Q&A/ })).toBeDisabled();
+    expect(within(dialog).queryByRole("button", { name: /^Q&A/ })).not.toBeInTheDocument();
 
     api.create.mockResolvedValue(
       slide("p2", 1, [], {

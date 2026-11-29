@@ -459,15 +459,12 @@
       "title": "Add a slide",
       "content": "Content",
       "activities": "Activities",
-      "soon": "Soon",
       "blank": "Blank slide",
       "kindHints": {
         "content": "Add text, code, formulas and images, and move them anywhere",
         "poll": "Ask a question with options",
-        "word_cloud": "Collect short answers",
-        "qa": "Audience questions"
-      },
-      "qa": "Q&A"
+        "word_cloud": "Collect short answers"
+      }
     },
     "insert": {
       "label": "Add to slide",

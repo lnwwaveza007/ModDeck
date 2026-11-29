@@ -4,12 +4,12 @@ import { useTranslations } from "next-intl";
 import { useRef } from "react";
 import type { SlideKind } from "@moddeck/shared";
 import { Dialog } from "@/components/ui/Dialog";
-import { KindIcon, type TileKind } from "./KindIcon";
+import { KindIcon } from "./KindIcon";
 
 /**
  * MD-15 H03 add-slide panel: a blank slide to fill with elements, then the activities. Live Poll
- * and Word Cloud add an activity slide (R1-16 brings the word cloud editor); Q&A is a slot for
- * later.
+ * and Word Cloud add an activity slide. Q&A is not offered: it runs for the whole session, not on
+ * a slide.
  */
 export function AddSlideDialog({
   onAdd,
@@ -27,26 +27,18 @@ export function AddSlideDialog({
   const t = useTranslations("editor");
   const tCommon = useTranslations("common");
 
-  const tile = (kind: TileKind, label: string, disabled = false) => (
+  const tile = (kind: SlideKind, label: string) => (
     <li key={kind}>
       <button
         type="button"
-        disabled={disabled}
-        onClick={kind === "qa" ? undefined : () => onAdd(kind as SlideKind)}
-        className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-border bg-background p-3 text-left hover:border-primary-500 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60"
+        onClick={() => onAdd(kind)}
+        className="flex min-h-11 w-full items-center gap-3 rounded-lg border border-border bg-background p-3 text-left hover:border-primary-500 hover:bg-primary-50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
       >
         <span className="grid size-10 shrink-0 place-items-center rounded-md bg-neutral-100 text-neutral-700">
           <KindIcon kind={kind} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex items-center gap-2 font-semibold">
-            {label}
-            {disabled && (
-              <span className="rounded-full bg-neutral-100 px-2 text-xs font-semibold text-neutral-600">
-                {t("add.soon")}
-              </span>
-            )}
-          </span>
+          <span className="font-semibold">{label}</span>
           <span className="text-sm text-muted">{t(`add.kindHints.${kind as "content"}`)}</span>
         </span>
       </button>
@@ -118,7 +110,6 @@ export function AddSlideDialog({
         <ul className="flex flex-col gap-2">
           {tile("poll", t("kinds.poll"))}
           {tile("word_cloud", t("kinds.word_cloud"))}
-          {tile("qa", t("add.qa"), true)}
         </ul>
       </section>
     </Dialog>
