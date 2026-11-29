@@ -62,6 +62,7 @@ describe("presenter control (e2e)", () => {
   }
 
   async function cleanup() {
+    if (!prisma) return;
     const users = await prisma.user.findMany({ where: { ssoSubject: { in: SUBJECTS } } });
     const ownerId = { in: users.map((u) => u.id) };
     await prisma.session.deleteMany({ where: { ownerId } });
@@ -233,9 +234,9 @@ describe("presenter control (e2e)", () => {
       const { screen, phone } = await room(sessionId);
 
       const target = deck.slides[2];
-      const sentAt = Date.now();
-      const onScreen = next(screen, "slide_changed").then((e) => ({ e, at: Date.now() }));
-      const onPhone = next(phone, "slide_changed").then((e) => ({ e, at: Date.now() }));
+      const sentAt = performance.now();
+      const onScreen = next(screen, "slide_changed").then((e) => ({ e, at: performance.now() }));
+      const onPhone = next(phone, "slide_changed").then((e) => ({ e, at: performance.now() }));
       await as(hostA, api().patch(`/sessions/${sessionId}`))
         .send({ currentSlideId: target.id })
         .expect(200, { currentSlideId: target.id, index: 2 });
