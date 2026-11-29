@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import {
   REACTION_EMOJIS,
@@ -25,8 +25,9 @@ import { Card } from "@/components/ui/Card";
 import { useToast } from "@/components/ui/Toast";
 import { WordCloud } from "@/components/wordcloud/WordCloud";
 import { ApiError } from "@/lib/api/client";
-import { deleteSession, getSessionResults } from "@/lib/api/sessions";
+import { deleteSession, exportSession, getSessionResults } from "@/lib/api/sessions";
 import { cn } from "@/lib/cn";
+import { saveFile } from "@/lib/save-file";
 import { groupQuestions } from "@/lib/live/questions";
 import { DeleteSessionDialog } from "./DeleteSessionDialog";
 import { SessionFacts } from "./SessionMeta";
@@ -49,8 +50,10 @@ export function SessionResultsView({ sessionId }: { sessionId: string }) {
   const tPages = useTranslations("pages");
   const router = useRouter();
   const toast = useToast();
+  const locale = useLocale();
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [deleting, setDeleting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -80,6 +83,20 @@ export function SessionResultsView({ sessionId }: { sessionId: string }) {
     router.replace("/sessions");
   }
 
+  // The ZIP of CSV files, headers in the language the host is using.
+  async function download() {
+    setExporting(true);
+    try {
+      const { blob, filename } = await exportSession(sessionId, locale);
+      saveFile(blob, filename);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) router.replace("/login");
+      else toast(t("export.failed"), { tone: "error" });
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const ready = load.status === "ready" ? load.results : null;
   const back = (
     <Link href="/sessions" className={buttonClass({ variant: "secondary" })}>
@@ -94,6 +111,11 @@ export function SessionResultsView({ sessionId }: { sessionId: string }) {
       actions={
         <>
           {back}
+          {ready && (
+            <Button variant="secondary" onClick={download} disabled={exporting}>
+              {exporting ? t("export.working") : t("export.button")}
+            </Button>
+          )}
           {ready && (
             <Button variant="danger" onClick={() => setDeleting(true)}>
               {t("delete")}

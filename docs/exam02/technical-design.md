@@ -490,7 +490,7 @@ How it runs (R1-14):
 | PATCH | `/sessions/{sessionId}/activities/{activityId}` | `{ action, durationSeconds? }`: `start` (draft → live), `stop` (live → closed), `show_results` (live or closed → results_shown), `reopen` (closed or results_shown → live). `durationSeconds` (5–3600, start or reopen only) sets a countdown; at zero the server stops the activity. Broadcast as `activity_state` | controller | 200 | 409 `INVALID_TRANSITION`, 409 `SESSION_ENDED` |
 | GET | `/sessions/{sessionId}/activities/{activityId}/results` | Counts or word list | owner, cohost | 200 | — |
 | PATCH | `/sessions/{sessionId}/activities/{activityId}/words/{wordKey}` | Hide or show one Word Cloud word | controller | 200 | 404 |
-| GET | `/sessions/{sessionId}/export` | ZIP: `responses.csv`, `questions.csv` (UTF-8 with BOM) | owner | 200 `application/zip` | — |
+| GET | `/sessions/{sessionId}/export?lang=th|en` | ZIP: `polls.csv`, `wordcloud.csv`, `questions.csv` (UTF-8 with BOM), ended sessions only | owner | 200 `application/zip` | 409 `SESSION_LIVE` |
 
 **Join and participants (F2, F13)**
 

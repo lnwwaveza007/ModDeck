@@ -81,7 +81,7 @@
     "joinAs": "Join as",
     "kmutt": "Log in with your KMUTT account",
     "guest": "Join as a guest (choose a nickname)",
-    "privacy": "If you join with KMUTT, your poll answers are saved with your student ID. Questions sent as anonymous never show your name to anyone.",
+    "privacy": "If you join with KMUTT, your poll and word cloud answers are saved with your student ID. Questions sent as anonymous never show your name to anyone.",
     "loginRequired": "This class needs a KMUTT login. Guests can't join.",
     "joining": "Joining…",
     "retry": "Try again",
@@ -387,6 +387,11 @@
         "title": "Session not found",
         "description": "It may have been deleted."
       }
+    },
+    "export": {
+      "button": "Export CSV",
+      "working": "Exporting…",
+      "failed": "Could not export. Please try again."
     }
   },
   "content": {

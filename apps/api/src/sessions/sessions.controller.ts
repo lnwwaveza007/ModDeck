@@ -7,6 +7,8 @@ import {
   Param,
   Patch,
   Post,
+  Query,
+  StreamableFile,
   UseGuards,
 } from "@nestjs/common";
 import {
@@ -23,6 +25,9 @@ import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import type { AuthUser } from "../auth/auth.types";
 import { ZodBody } from "../common/api-error";
+import { contentDisposition } from "./export/content-disposition";
+import { ExportService } from "./export/export.service";
+import { exportLang } from "./export/labels";
 import { HistoryService } from "./history.service";
 import { LiveService } from "./live.service";
 import { SessionsService } from "./sessions.service";
@@ -42,6 +47,7 @@ export class SessionsController {
     private readonly sessions: SessionsService,
     private readonly live: LiveService,
     private readonly history: HistoryService,
+    private readonly exports: ExportService,
   ) {}
 
   @Post("decks/:deckId/sessions")
@@ -62,6 +68,23 @@ export class SessionsController {
   @UseGuards(AuthGuard)
   results(@CurrentUser() user: AuthUser, @Param("sessionId") id: string) {
     return this.history.results(user.id, id);
+  }
+
+  // ZIP of polls.csv, wordcloud.csv and questions.csv for an ended session. `lang` (th or en)
+  // picks the header language. 409 SESSION_LIVE while it is open, like the results.
+  @Get("sessions/:sessionId/export")
+  @UseGuards(AuthGuard)
+  async export(
+    @CurrentUser() user: AuthUser,
+    @Param("sessionId") id: string,
+    @Query("lang") lang: unknown,
+  ) {
+    const { filename, zip } = await this.exports.export(user.id, id, exportLang(lang));
+    return new StreamableFile(zip, {
+      type: "application/zip",
+      disposition: contentDisposition(filename),
+      length: zip.byteLength,
+    });
   }
 
   // Deletes an ended session and everything it left behind. No undo: the page confirms first.
