@@ -136,6 +136,12 @@ jobs:
         working-directory: ${{ env.DEPLOY_DIR }}
         run: docker compose pull
 
+      # Remove existing monitoring containers so Start stack recreates them against the
+      # freshly copied ./monitoring files (instead of reusing a broken mount state).
+      - name: Reset monitoring containers
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: docker compose rm -sf prometheus grafana
+
       - name: Start stack
         working-directory: ${{ env.DEPLOY_DIR }}
         run: docker compose up -d --remove-orphans --wait --wait-timeout 180
@@ -145,11 +151,6 @@ jobs:
       - name: Reload Nginx config
         working-directory: ${{ env.DEPLOY_DIR }}
         run: docker compose exec -T nginx nginx -s reload
-
-      # Recreate monitoring containers so they mount updated config files from ./monitoring.
-      - name: Restart monitoring services
-        working-directory: ${{ env.DEPLOY_DIR }}
-        run: docker compose up -d --force-recreate --no-deps prometheus grafana
 
       - name: Smoke check /health through Nginx
         run: |
