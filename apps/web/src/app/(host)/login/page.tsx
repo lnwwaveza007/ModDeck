@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { GuestLoginForm } from "@/components/auth/GuestLoginForm";
 import { buttonClass } from "@/components/ui/Button";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 import { Logo } from "@/components/shell/Logo";
@@ -57,6 +58,7 @@ export default async function LoginPage({
             <ShieldIcon />
             {t("button")}
           </a>
+          <GuestLoginForm />
           <p className="text-center text-sm text-muted">
             {t("participantPrompt")}{" "}
             <Link href="/" className="text-primary-700 underline hover:text-primary-800">

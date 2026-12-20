@@ -1,10 +1,12 @@
 import type { Request } from "express";
+import type { UserAccountType } from "@moddeck/shared";
 
 export interface AuthUser {
   id: string;
   email: string;
   displayName: string;
   studentId: string | null;
+  accountType?: UserAccountType;
 }
 
 /** Identity extracted from a validated Entra ID token. */
