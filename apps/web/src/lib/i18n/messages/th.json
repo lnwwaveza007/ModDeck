@@ -36,6 +36,39 @@
     "stop": "หยุด",
     "retryStop": "ลองอีกครั้ง"
   },
+  "guestUsers": {
+    "open": "ผู้ใช้ Guest",
+    "title": "จัดการผู้ใช้ Guest",
+    "description": "จัดการบัญชีบุคคลภายนอกที่ไม่ใช่บัญชี KMUTT (เช่น วิทยากรหรือบริษัทภายนอก)",
+    "createTitle": "สร้างบัญชี Guest",
+    "nameLabel": "ชื่อที่แสดง",
+    "namePlaceholder": "เช่น สมชาย ใจดี (บริษัท ABC)",
+    "emailLabel": "อีเมล",
+    "emailPlaceholder": "guest@company.com",
+    "passwordLabel": "รหัสผ่าน",
+    "passwordHint": "อย่างน้อย 8 ตัวอักษร",
+    "create": "สร้างบัญชี",
+    "creating": "กำลังสร้าง…",
+    "loading": "กำลังโหลดรายชื่อผู้ใช้ Guest…",
+    "empty": "ยังไม่มีบัญชี Guest",
+    "listLabel": "รายชื่อผู้ใช้ Guest",
+    "statusActive": "ใช้งานได้",
+    "statusDisabled": "ปิดใช้งาน",
+    "disable": "ปิดใช้งาน",
+    "enable": "เปิดใช้งาน",
+    "remove": "ลบ",
+    "confirmRemove": "ยืนยันการลบ",
+    "cancel": "ยกเลิก",
+    "errors": {
+      "load": "โหลดรายชื่อผู้ใช้ Guest ไม่ได้ ลองอีกครั้ง",
+      "emailTaken": "อีเมลนี้มีบัญชีอยู่ในระบบแล้ว",
+      "invalidPayload": "ตรวจสอบชื่อ อีเมล และรหัสผ่าน (อย่างน้อย 8 ตัวอักษร)",
+      "create": "สร้างบัญชี Guest ไม่ได้ ลองอีกครั้ง",
+      "update": "อัปเดตสถานะบัญชี Guest ไม่ได้ ลองอีกครั้ง",
+      "sessionLive": "ต้องจบเซสชันที่กำลังเปิดอยู่ของบัญชีนี้ก่อนลบ",
+      "remove": "ลบบัญชี Guest ไม่ได้ ลองอีกครั้ง"
+    }
+  },
   "states": {
     "loading": "กำลังโหลด…",
     "errorTitle": "เกิดข้อผิดพลาด",
@@ -72,6 +105,19 @@
       "invalid_state": "เซสชันเข้าสู่ระบบหมดอายุหรือไม่ถูกต้อง กรุณาลองอีกครั้ง",
       "invalid_token": "ตรวจสอบบัญชี KMUTT ไม่สำเร็จ กรุณาลองอีกครั้ง",
       "login_failed": "เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง"
+    },
+    "guest": {
+      "divider": "หรือเข้าสู่ระบบด้วยบัญชี Guest",
+      "emailLabel": "อีเมลบัญชี Guest",
+      "emailPlaceholder": "guest@company.com",
+      "passwordLabel": "รหัสผ่าน",
+      "submit": "เข้าสู่ระบบด้วยบัญชี Guest",
+      "submitting": "กำลังเข้าสู่ระบบ…",
+      "errors": {
+        "invalidCredentials": "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+        "accountDisabled": "บัญชีนี้ถูกปิดใช้งาน กรุณาติดต่อผู้ดูแลระบบ",
+        "failed": "เข้าสู่ระบบไม่สำเร็จ กรุณาลองอีกครั้ง"
+      }
     }
   },
   "join": {

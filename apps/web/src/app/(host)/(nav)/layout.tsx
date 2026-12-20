@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GuestUsersControl } from "@/components/shell/GuestUsersControl";
 import { HostNav } from "@/components/shell/HostNav";
 import { ImpersonateControl } from "@/components/shell/ImpersonateControl";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
@@ -18,6 +19,7 @@ export default function HostNavLayout({ children }: LayoutProps<"/">) {
         </Link>
         <HostNav />
         <div className="flex items-center gap-2">
+          <GuestUsersControl />
           <ImpersonateControl />
           <LanguageSwitch />
           <LogoutButton />

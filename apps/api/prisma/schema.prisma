@@ -71,6 +71,13 @@ enum LoginType {
   @@map("login_type")
 }
 
+enum UserAccountType {
+  sso
+  guest
+
+  @@map("user_account_type")
+}
+
 enum ParticipantStatus {
   active
   removed
@@ -108,15 +115,19 @@ enum AuditAction {
   @@map("audit_action")
 }
 
-// Host or SSO student. Created on first KMUTT SSO login (MD-7).
+// Host or SSO student (created on first KMUTT SSO login, MD-7), or an
+// admin-managed external Guest User (non-KMUTT account, MOD-64).
 model User {
-  id          String   @id @default(uuid(7)) @db.Uuid
-  ssoSubject  String   @unique @map("sso_subject") // Entra object ID
-  email       String
-  displayName String   @map("display_name")
-  studentId   String?  @map("student_id") // empty for staff
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id           String          @id @default(uuid(7)) @db.Uuid
+  ssoSubject   String?         @unique @map("sso_subject") // Entra object ID; null for guest accounts
+  email        String
+  displayName  String          @map("display_name")
+  studentId    String?         @map("student_id") // empty for staff & guests
+  accountType  UserAccountType @default(sso) @map("account_type")
+  passwordHash String?         @map("password_hash") // scrypt hash for guest accounts; null for SSO
+  disabledAt   DateTime?       @map("disabled_at") @db.Timestamptz(3)
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   decks          Deck[]
   sessions       Session[]         @relation("SessionOwner")

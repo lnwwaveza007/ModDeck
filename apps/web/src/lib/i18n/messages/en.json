@@ -36,6 +36,39 @@
     "stop": "Stop",
     "retryStop": "Try again"
   },
+  "guestUsers": {
+    "open": "Guest users",
+    "title": "Guest users",
+    "description": "Manage external non-KMUTT accounts (such as visiting speakers or partner companies).",
+    "createTitle": "Create guest user",
+    "nameLabel": "Display name",
+    "namePlaceholder": "e.g. Jane Doe (Acme Corp)",
+    "emailLabel": "Email",
+    "emailPlaceholder": "guest@company.com",
+    "passwordLabel": "Password",
+    "passwordHint": "At least 8 characters",
+    "create": "Create account",
+    "creating": "Creating…",
+    "loading": "Loading guest users…",
+    "empty": "No guest users yet.",
+    "listLabel": "Guest users",
+    "statusActive": "Active",
+    "statusDisabled": "Disabled",
+    "disable": "Disable",
+    "enable": "Enable",
+    "remove": "Remove",
+    "confirmRemove": "Confirm remove",
+    "cancel": "Cancel",
+    "errors": {
+      "load": "Could not load guest users. Try again.",
+      "emailTaken": "An account with this email already exists.",
+      "invalidPayload": "Check the name, email and password (at least 8 characters).",
+      "create": "Could not create guest user. Try again.",
+      "update": "Could not update guest user status. Try again.",
+      "sessionLive": "End this guest user's active session before removing the account.",
+      "remove": "Could not remove guest user. Try again."
+    }
+  },
   "states": {
     "loading": "Loading…",
     "errorTitle": "Something went wrong",
@@ -72,6 +105,19 @@
       "invalid_state": "Login session expired or invalid. Please try again.",
       "invalid_token": "Could not verify your KMUTT account. Please try again.",
       "login_failed": "Login failed. Please try again."
+    },
+    "guest": {
+      "divider": "Or sign in with a guest account",
+      "emailLabel": "Guest email",
+      "emailPlaceholder": "guest@company.com",
+      "passwordLabel": "Password",
+      "submit": "Sign in as guest user",
+      "submitting": "Signing in…",
+      "errors": {
+        "invalidCredentials": "Invalid email or password.",
+        "accountDisabled": "This account has been disabled. Contact an administrator.",
+        "failed": "Could not sign in. Please try again."
+      }
     }
   },
   "join": {

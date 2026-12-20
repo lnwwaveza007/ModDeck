@@ -13,7 +13,13 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import type { Request, Response } from "express";
-import { impersonateBodySchema, type ImpersonateBody, type MeView } from "@moddeck/shared";
+import {
+  guestLoginBodySchema,
+  impersonateBodySchema,
+  type GuestLoginBody,
+  type ImpersonateBody,
+  type MeView,
+} from "@moddeck/shared";
 import { ApiException, ZodBody } from "../common/api-error";
 import { AdminGuard } from "./admin.guard";
 import { AUTH_CONFIG, type AuthConfig, requireSso } from "./auth.config";
@@ -99,6 +105,18 @@ export class AuthController {
       this.log.error("Login failed", err instanceof Error ? err.stack : String(err));
       return this.fail(res, sso.appBaseUrl, tx.returnTo, "login_failed");
     }
+  }
+
+  @Post("guest-login")
+  @HttpCode(200)
+  async guestLogin(
+    @Body(new ZodBody(guestLoginBodySchema)) body: GuestLoginBody,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<MeView> {
+    const user = await this.auth.loginGuest(body);
+    const { token, expiresAt } = await this.auth.createSession(user);
+    res.cookie(SESSION_COOKIE, token, sessionCookieOptions(this.cfg, expiresAt));
+    return this.meView(user, user);
   }
 
   @Post("logout")
