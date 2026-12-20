@@ -13,9 +13,9 @@ export function GuestLoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
-  const [errorKey, setErrorKey] = useState<"invalidCredentials" | "accountDisabled" | "failed" | null>(
-    null,
-  );
+  const [errorKey, setErrorKey] = useState<
+    "invalidCredentials" | "accountDisabled" | "failed" | null
+  >(null);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

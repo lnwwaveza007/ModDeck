@@ -11,4 +11,4 @@ ALTER TABLE "users"
   ADD COLUMN "disabled_at" TIMESTAMPTZ(3);
 
 -- CreateIndex
-CREATE UNIQUE INDEX "users_guest_email_lower_key" ON "users" (LOWER("email")) WHERE "account_type" = 'guest';
+CREATE UNIQUE INDEX "users_guest_email_key" ON "users"("email") WHERE (account_type = 'guest');

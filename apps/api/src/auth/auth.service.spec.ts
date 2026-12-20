@@ -254,7 +254,11 @@ describe("AuthService guest user accounts", () => {
     const { service, user, hostSession } = setup();
     const now = new Date("2026-12-20T14:00:00.000Z");
 
-    user.findUnique.mockResolvedValue({ id: SSO_ID, email: "host@kmutt.ac.th", accountType: "sso" });
+    user.findUnique.mockResolvedValue({
+      id: SSO_ID,
+      email: "host@kmutt.ac.th",
+      accountType: "sso",
+    });
     await expect(service.setGuestUserDisabled(SSO_ID, true, admin)).rejects.toMatchObject({
       status: 422,
     });

@@ -139,6 +139,7 @@ model User {
   hostSessions   HostSession[]     @relation("HostSessionUser")
   impersonatedIn HostSession[]     @relation("HostSessionImpersonated")
 
+  @@unique([email], map: "users_guest_email_key", where: raw("account_type = 'guest'"))
   @@map("users")
 }
 

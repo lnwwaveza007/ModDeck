@@ -63,13 +63,7 @@ export function GuestUsersControl() {
 }
 
 type ErrorKey =
-  | "load"
-  | "emailTaken"
-  | "invalidPayload"
-  | "create"
-  | "update"
-  | "sessionLive"
-  | "remove";
+  "load" | "emailTaken" | "invalidPayload" | "create" | "update" | "sessionLive" | "remove";
 
 function GuestUsersDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslations("guestUsers");

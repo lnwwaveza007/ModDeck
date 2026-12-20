@@ -126,11 +126,7 @@ export class AuthService {
     const signedIn = toAuthUser(row.user);
     if (row.impersonatedUserId) {
       // The list is checked on every request: an admin taken off ADMIN_EMAILS stops at once.
-      if (
-        row.impersonatedUser &&
-        !row.impersonatedUser.disabledAt &&
-        this.isAdmin(signedIn)
-      ) {
+      if (row.impersonatedUser && !row.impersonatedUser.disabledAt && this.isAdmin(signedIn)) {
         return { user: toAuthUser(row.impersonatedUser), impersonator: signedIn, renewedExpiresAt };
       }
       await this.prisma.hostSession.update({
@@ -206,7 +202,9 @@ export class AuthService {
         },
         select: { id: true, email: true, displayName: true, disabledAt: true, createdAt: true },
       });
-      this.log.warn(`Admin ${admin.email} (${admin.id}) created guest user ${email} (${created.id})`);
+      this.log.warn(
+        `Admin ${admin.email} (${admin.id}) created guest user ${email} (${created.id})`,
+      );
       return toGuestUserView(created);
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
