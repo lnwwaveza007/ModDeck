@@ -208,6 +208,21 @@ describe("PollChart", () => {
     expect(screen.queryByText("No votes yet")).not.toBeInTheDocument();
   });
 
+  it("draws up to 15 options in compact stage layout", () => {
+    const options = Array.from({ length: 15 }, (_, i) => ({
+      id: `o${i + 1}`,
+      label: `Choice ${i + 1}`,
+    }));
+    const { container } = renderWithIntl(
+      <PollChart options={options} tally={{ votes: { o15: 2 }, answered: 2 }} scale="stage" />,
+      "en",
+    );
+    expect(screen.getByText("Choice 15")).toBeInTheDocument();
+    expect(screen.getByText("O")).toBeInTheDocument();
+    expect(screen.getByText("100% · 2")).toBeInTheDocument();
+    expect(container.querySelector("ol")).toHaveClass("grid-cols-3");
+  });
+
   it("does not divide by zero", () => {
     expect(percentOf(0, 0)).toBe(0);
   });
@@ -300,13 +315,13 @@ describe("poll drafts", () => {
     expect(rows[0].id).toBeUndefined();
   });
 
-  it("is complete with a question and 2 to 8 filled options", () => {
+  it("is complete with a question and 2 to 15 filled options", () => {
     expect(isPollComplete(draft("Q", ["a", "b"]))).toBe(true);
     expect(isPollComplete(draft(" ", ["a", "b"]))).toBe(false);
     expect(isPollComplete(draft("Q", ["a"]))).toBe(false);
     expect(isPollComplete(draft("Q", ["a", " "]))).toBe(false);
-    expect(isPollComplete(draft("Q", Array(8).fill("x")))).toBe(true);
-    expect(isPollComplete(draft("Q", Array(9).fill("x")))).toBe(false);
+    expect(isPollComplete(draft("Q", Array(15).fill("x")))).toBe(true);
+    expect(isPollComplete(draft("Q", Array(16).fill("x")))).toBe(false);
   });
 
   it("sends known options with their id and new ones without", () => {
@@ -400,11 +415,11 @@ describe("PollEditor", () => {
     expect(screen.getByRole("button", { name: "Remove option A" })).toBeDisabled();
   });
 
-  it("stops adding at eight options", () => {
-    renderEditor(Array(7).fill("x"));
+  it("stops adding at fifteen options", () => {
+    renderEditor(Array(14).fill("x"));
     const add = screen.getByRole("button", { name: "Add option" });
     fireEvent.click(add);
-    expect(screen.getByRole("textbox", { name: "Option H" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Option O" })).toBeInTheDocument();
     expect(add).toBeDisabled();
   });
 

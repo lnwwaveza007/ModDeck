@@ -79,22 +79,24 @@ export function WordingDialog({
         {activity.type === "poll" && (
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 text-sm font-semibold">{t("options")}</legend>
-            {activity.options.map((option, i) => (
-              <label key={option.id} className="flex items-center gap-2">
-                <span className="w-6 text-center font-bold">{optionLetter(i)}</span>
-                <span className="sr-only">{t("option", { letter: optionLetter(i) })}</span>
-                <input
-                  value={labels[i]}
-                  maxLength={POLL_OPTION_LABEL_MAX}
-                  onChange={(event) =>
-                    setLabels((current) =>
-                      current.map((label, j) => (j === i ? event.target.value : label)),
-                    )
-                  }
-                  className="h-11 flex-1 rounded-md border border-border bg-background px-3"
-                />
-              </label>
-            ))}
+            <div className="flex max-h-[45vh] flex-col gap-2 overflow-y-auto overscroll-contain pr-1">
+              {activity.options.map((option, i) => (
+                <label key={option.id} className="flex items-center gap-2">
+                  <span className="w-6 shrink-0 text-center font-bold">{optionLetter(i)}</span>
+                  <span className="sr-only">{t("option", { letter: optionLetter(i) })}</span>
+                  <input
+                    value={labels[i]}
+                    maxLength={POLL_OPTION_LABEL_MAX}
+                    onChange={(event) =>
+                      setLabels((current) =>
+                        current.map((label, j) => (j === i ? event.target.value : label)),
+                      )
+                    }
+                    className="h-11 min-w-0 flex-1 rounded-md border border-border bg-background px-3"
+                  />
+                </label>
+              ))}
+            </div>
           </fieldset>
         )}
         {error && (

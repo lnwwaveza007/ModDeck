@@ -42,7 +42,7 @@ export function PollActivity({
   const { activity, run } = view;
 
   return (
-    <div className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 py-5">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pt-5 pb-4">
       <RichText source={activity.prompt} className="text-xl leading-snug font-semibold" />
       {run?.state === "live" ? (
         <VoteForm
@@ -181,7 +181,7 @@ function VoteForm({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-1 flex-col gap-3">
       <div role="radiogroup" aria-label={t("options")} className="flex flex-col gap-2">
         {view.activity.options.map((option, index) => {
           const selected = picked === option.id;
@@ -209,31 +209,33 @@ function VoteForm({
         })}
       </div>
 
-      {myOptionId !== null && !unsent && !sending && (
-        <div className="flex flex-col gap-1">
-          <Banner tone="success" className="rounded-md">
-            {t("sent")}
-          </Banner>
-          <p className="text-sm text-muted">
-            {kept ? t("kept") : changeable ? t("changeHint") : t("lockedHint")}
+      <div className="sticky bottom-0 -mx-4 mt-auto flex flex-col gap-2 border-t border-neutral-200/80 bg-surface/95 px-4 pt-3 pb-1 backdrop-blur-xs">
+        {myOptionId !== null && !unsent && !sending && (
+          <div className="flex flex-col gap-1">
+            <Banner tone="success" className="rounded-md">
+              {t("sent")}
+            </Banner>
+            <p className="text-sm text-muted">
+              {kept ? t("kept") : changeable ? t("changeHint") : t("lockedHint")}
+            </p>
+          </div>
+        )}
+        {problem && (
+          <p role="alert" className="text-sm font-semibold text-error-700">
+            {t(problem === "closed" ? "closed" : "failed")}
           </p>
-        </div>
-      )}
-      {problem && (
-        <p role="alert" className="text-sm font-semibold text-error-700">
-          {t(problem === "closed" ? "closed" : "failed")}
-        </p>
-      )}
-      {!locked && (myOptionId === null || unsent) && (
-        <Button
-          size="lg"
-          fullWidth
-          disabled={!picked || !canSend || sending}
-          onClick={() => void submit()}
-        >
-          {sending ? t("sending") : myOptionId === null ? t("submit") : t("change")}
-        </Button>
-      )}
+        )}
+        {!locked && (myOptionId === null || unsent) && (
+          <Button
+            size="lg"
+            fullWidth
+            disabled={!picked || !canSend || sending}
+            onClick={() => void submit()}
+          >
+            {sending ? t("sending") : myOptionId === null ? t("submit") : t("change")}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

@@ -209,7 +209,9 @@ export function ActivityControls({
               </Button>
             )}
           </div>
-          <PollChart options={activity.options} tally={tally} scale="panel" />
+          <div className="max-h-96 overflow-y-auto overscroll-contain pr-1">
+            <PollChart options={activity.options} tally={tally} scale="panel" />
+          </div>
         </div>
       )}
       {activity.type === "word_cloud" && run.state !== "draft" && (

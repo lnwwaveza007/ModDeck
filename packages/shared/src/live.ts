@@ -75,7 +75,7 @@ export type ActivityActionBody = z.infer<typeof activityActionBodySchema>;
 export const ACTIVITY_PROMPT_MAX = 300;
 export const POLL_OPTION_LABEL_MAX = 120;
 export const POLL_OPTIONS_MIN = 2;
-export const POLL_OPTIONS_MAX = 8;
+export const POLL_OPTIONS_MAX = 15;
 
 // PATCH /decks/{deckId}/slides/{slideId}/activity: the wording of a poll or word cloud.
 // `options` is the whole list in order (polls only): an option with an `id` keeps it, one

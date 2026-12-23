@@ -83,6 +83,21 @@ describe("activityWordingBodySchema", () => {
     ).toBe(false);
   });
 
+  it("rejects more than 15 options", () => {
+    expect(
+      activityWordingBodySchema.safeParse({
+        prompt: "Q",
+        options: Array.from({ length: 15 }, (_, i) => ({ label: `Option ${i + 1}` })),
+      }).success,
+    ).toBe(true);
+    expect(
+      activityWordingBodySchema.safeParse({
+        prompt: "Q",
+        options: Array.from({ length: 16 }, (_, i) => ({ label: `Option ${i + 1}` })),
+      }).success,
+    ).toBe(false);
+  });
+
   it("rejects the same option id twice", () => {
     const id = "0190f2a4-7b1c-7000-8000-000000000001";
     const other = "0190f2a4-7b1c-7000-8000-000000000002";
