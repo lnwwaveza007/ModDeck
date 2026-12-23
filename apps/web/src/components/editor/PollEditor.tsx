@@ -18,7 +18,7 @@ const fieldClass =
   "w-full rounded-md border border-border bg-background px-3 text-base text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring";
 
 /**
- * MD-15 H03 poll editor: the question and 2 to 8 options, one answer per student. Code and math are
+ * MD-15 H03 poll editor: the question and 2 to 15 options, one answer per student. Code and math are
  * allowed in both, and the stage next to this panel shows them rendered. Autosaves when complete.
  */
 export function PollEditor({
@@ -77,33 +77,35 @@ export function PollEditor({
         onWithResultsChange={(imageWithResults) => update({ ...draft, imageWithResults })}
       />
 
-      <fieldset className="flex flex-col gap-1.5">
+      <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm font-semibold">{t("options")}</legend>
-        {draft.rows.map((row, index) => (
-          <div key={row.key} className="flex items-center gap-2">
-            <span aria-hidden="true" className="w-5 shrink-0 text-center font-bold">
-              {optionLetter(index)}
-            </span>
-            <input
-              aria-label={t("option", { letter: optionLetter(index) })}
-              value={row.label}
-              maxLength={POLL_OPTION_LABEL_MAX}
-              onChange={(event) => setLabel(row.key, event.target.value)}
-              className={`${fieldClass} h-9 min-w-0`}
-            />
-            <IconButton
-              compact
-              danger
-              label={t("remove", { letter: optionLetter(index) })}
-              disabled={draft.rows.length <= POLL_OPTIONS_MIN}
-              onClick={() =>
-                update({ ...draft, rows: draft.rows.filter((other) => other.key !== row.key) })
-              }
-            >
-              <TrashIcon />
-            </IconButton>
-          </div>
-        ))}
+        <div className="flex max-h-96 flex-col gap-1.5 overflow-y-auto overscroll-contain pr-1">
+          {draft.rows.map((row, index) => (
+            <div key={row.key} className="flex items-center gap-2">
+              <span aria-hidden="true" className="w-5 shrink-0 text-center font-bold">
+                {optionLetter(index)}
+              </span>
+              <input
+                aria-label={t("option", { letter: optionLetter(index) })}
+                value={row.label}
+                maxLength={POLL_OPTION_LABEL_MAX}
+                onChange={(event) => setLabel(row.key, event.target.value)}
+                className={`${fieldClass} h-9 min-w-0`}
+              />
+              <IconButton
+                compact
+                danger
+                label={t("remove", { letter: optionLetter(index) })}
+                disabled={draft.rows.length <= POLL_OPTIONS_MIN}
+                onClick={() =>
+                  update({ ...draft, rows: draft.rows.filter((other) => other.key !== row.key) })
+                }
+              >
+                <TrashIcon />
+              </IconButton>
+            </div>
+          ))}
+        </div>
         <Button
           variant="secondary"
           disabled={draft.rows.length >= POLL_OPTIONS_MAX}

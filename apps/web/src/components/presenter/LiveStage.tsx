@@ -11,7 +11,7 @@ import type {
 } from "@moddeck/shared";
 import { RichText } from "@/components/content/RichText";
 import { SlideRenderer } from "@/components/content/SlideRenderer";
-import { DENSE_OPTIONS, OptionKey, PollChart } from "@/components/poll/PollChart";
+import { COMPACT_OPTIONS, DENSE_OPTIONS, OptionKey, PollChart } from "@/components/poll/PollChart";
 import { WordCloud } from "@/components/wordcloud/WordCloud";
 import { slideImageUrl } from "@/lib/api/slides";
 import { cn } from "@/lib/cn";
@@ -69,6 +69,7 @@ export function LiveStage({
         cloud={cloud}
         liveChart={liveChart}
         now={now}
+        thumbnail={thumbnail}
       />
     </div>
   );
@@ -81,6 +82,7 @@ function ActivityView({
   cloud,
   liveChart,
   now,
+  thumbnail,
 }: {
   slide: LiveSlide;
   run?: ActivityRunDto;
@@ -88,6 +90,7 @@ function ActivityView({
   cloud?: WordCloudTally;
   liveChart: boolean;
   now: number;
+  thumbnail: boolean;
 }) {
   const t = useTranslations("presenter.stage");
   const activity = slide.activity!;
@@ -98,6 +101,7 @@ function ActivityView({
   // picture moves to the left and the answers go on its right.
   const image = activity.imageRef;
   const beside = image !== null && state !== "draft" && activity.imageWithResults;
+  const scrollable = !thumbnail && activity.type === "poll";
   const answers =
     activity.type === "word_cloud" ? (
       cloud && (state === "results_shown" || (state === "live" && liveChart)) ? (
@@ -110,7 +114,7 @@ function ActivityView({
         )
       ) : null
     ) : tally && (state === "results_shown" || (state === "live" && liveChart)) ? (
-      <PollChart options={activity.options} tally={tally} scale="stage" />
+      <PollChart options={activity.options} tally={tally} scale="stage" narrow={beside} />
     ) : (
       <PollOptions options={activity.options} oneColumn={beside} />
     );
@@ -139,7 +143,18 @@ function ActivityView({
       ) : beside ? (
         <div className="flex min-h-0 flex-1 gap-[3cqw]">
           <StageImage imageRef={image} alt={t("imageAlt")} className="w-[38%] shrink-0" />
-          <div className="flex min-w-0 flex-1 flex-col justify-center">{answers}</div>
+          <div
+            className={cn(
+              "flex min-h-0 min-w-0 flex-1 flex-col",
+              scrollable ? "overflow-y-auto overscroll-contain pr-[0.4cqw]" : "justify-center",
+            )}
+          >
+            {answers}
+          </div>
+        </div>
+      ) : scrollable ? (
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain pr-[0.4cqw]">
+          {answers}
         </div>
       ) : (
         answers
@@ -189,27 +204,35 @@ function PollOptions({
   oneColumn = false,
 }: {
   options: LiveActivity["options"];
-  /** Next to the picture there is room for one column only. */
+  /** Next to the picture there is room for fewer columns. */
   oneColumn?: boolean;
 }) {
-  const dense = options.length > DENSE_OPTIONS;
+  const compact = options.length > COMPACT_OPTIONS;
+  const dense = !compact && options.length > DENSE_OPTIONS;
   return (
     <ol
       className={cn(
         "grid",
-        oneColumn ? "grid-cols-1" : "grid-cols-2",
-        dense ? "gap-[0.8cqw]" : "gap-[1.2cqw]",
+        compact
+          ? oneColumn
+            ? "grid-cols-2 gap-[0.6cqw]"
+            : "grid-cols-3 gap-[0.7cqw]"
+          : cn(oneColumn ? "grid-cols-1" : "grid-cols-2", dense ? "gap-[0.8cqw]" : "gap-[1.2cqw]"),
       )}
     >
       {options.map((option, index) => (
         <li
           key={option.id}
           className={cn(
-            "flex min-w-0 items-center gap-[1.6cqw] rounded-[1.2cqw] border-[0.15cqw] border-neutral-200 px-[1.8cqw]",
-            dense ? "py-[0.5cqw] text-[2.1cqw]" : "py-[1cqw] text-[2.6cqw]",
+            "flex min-w-0 items-center border-[0.15cqw] border-neutral-200",
+            compact
+              ? "gap-[0.9cqw] rounded-[0.9cqw] px-[1.1cqw] py-[0.45cqw] text-[1.6cqw] leading-[1.25]"
+              : dense
+                ? "gap-[1.6cqw] rounded-[1.2cqw] px-[1.8cqw] py-[0.5cqw] text-[2.1cqw]"
+                : "gap-[1.6cqw] rounded-[1.2cqw] px-[1.8cqw] py-[1cqw] text-[2.6cqw]",
           )}
         >
-          <OptionKey index={index} dense={dense} />
+          <OptionKey index={index} dense={dense} compact={compact} />
           <RichText source={option.label} className="min-w-0 flex-1" />
         </li>
       ))}
